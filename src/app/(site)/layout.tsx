@@ -86,7 +86,7 @@ export default function FlyLayout({ children }: { children: ReactNode }) {
 
       <footer className="bg-deep text-white/85 no-print">
         <div className="mx-auto max-w-6xl px-4 py-10">
-          <nav aria-label="The whole site" className="grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4">
+          <nav aria-label="The whole site" className="grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-5">
             {SITE_MENU.map((g) => (
               <div key={g.title}>
                 <p className="font-semibold text-white">{g.title}</p>

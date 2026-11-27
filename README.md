@@ -91,6 +91,7 @@ Card details never reach this site: the buyer pays on Stripe's own page.
 | Name | What it is for |
 |---|---|
 | `SITE_URL` | The address the public uses, e.g. `https://www.glidingclub.org.uk`, once the club's domain points here. Used in emails, on vouchers and by Stripe. Until it is set, Vercel's own address is used. |
+| `OFFICE_NOTIFY_EMAIL` | An address to be told when a membership application or course request arrives. The email carries no personal details; they are read on `/office`. Needs the two email settings below. |
 | `RESEND_API_KEY`, `MAIL_FROM` | Confirmation emails through resend.com. `MAIL_FROM` is the sender, e.g. `DLGC Flights <bookings@glidingclub.org.uk>`, on a domain verified in Resend. Without them nothing is emailed and the thank-you page is the customer's receipt. |
 
 ---
@@ -101,16 +102,28 @@ Card details never reach this site: the buyer pays on Stripe's own page.
   sessions, see who is booked and ring them, mark flights as flown, cancel a session for
   weather (everybody in it can then choose another date, free), issue a voucher by hand
   for a telephone sale or an old voucher, and add or remove colleagues' sign-ins.
+- **Membership applications and course requests** arrive on the same page, under the
+  bookings. Each opens to show what the person typed. Get in touch with them, press "Mark
+  as dealt with", and delete the entry once it is copied to the club's own records: the
+  website should not go on holding people's details. Nobody pays anything through these
+  forms. To be emailed when one arrives, set `OFFICE_NOTIFY_EMAIL` in Vercel (needs the
+  email settings above); the email says only that something has arrived.
 - **A forgotten staff password**: another member of staff removes the sign-in and adds it
   again with a new password; or in Supabase → Authentication → Users → the user → reset.
 - **To change the price, the wording, a date or a telephone number**: edit
   `src/content/fly.ts` (the flight: price, what is included, who can fly, questions) or
   `src/content/public-site.ts` (every other page). Both are plain lists of words, with
   notes at the top.
+- **Courses**: each has its own page under `/courses`, written in `COURSE_PAGES` in
+  `src/content/public-site.ts`. **Solo in Summer** has no dates yet: when the club fixes
+  them, put them in `soloInSummer` there and in the page's words, with the final price
+  and what it covers.
+- **The membership application** asks what the club's paper form asks. Its questions and
+  declarations are in `src/content/membership-form.ts`.
 - **Residential course weeks** are marked on the booking calendar with a "C" and listed
   on the Learn to glide page. They come from `COURSE_WEEKS` near the top of
   `src/content/public-site.ts`: change the dates there each year (and the same dates in
-  the words of the `learn-to-glide` page lower down). A course is reserved with the office
+  the words of the `five-day` course page lower down). A course is reserved with the office
   by telephone or email, as the club asks; the calendar says so and takes no course booking.
 - **Reviews**: `reviews` in `src/content/fly.ts` is empty and the section stays hidden
   until real ones are put in, word for word, with where each was posted. Never invent one.

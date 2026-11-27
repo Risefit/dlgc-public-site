@@ -373,8 +373,8 @@ export default async function FlyPage() {
                 The club runs five-day residential courses in the summer and trains new pilots all year round.
               </p>
               <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1">
-                <Link href="/learn-to-glide#courses" className="tap link">
-                  Five-day courses
+                <Link href="/courses" className="tap link">
+                  Courses, from five days to four weeks
                 </Link>
                 <Link href="/membership" className="tap link">
                   Learning to fly with us

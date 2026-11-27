@@ -19,6 +19,9 @@ import {
   validUntil,
 } from '@/lib/fly';
 import { createCheckout, stripeReady } from '@/lib/stripe';
+import { saveEnquiry, type Pair, type Saved } from '@/lib/enquiries';
+import { coursePage, courseWeeks } from '@/content/public-site';
+import { declarations, medicalChoices, membershipTypes, reducedFees } from '@/content/membership-form';
 import { flyAddress, sendOrderEmail } from '@/lib/fly-orders';
 
 /**
@@ -300,4 +303,136 @@ export async function checkVoucher(codeIn: string): Promise<{ ok: true; code: st
   } catch {
     return { ok: false, message: 'Vouchers cannot be checked just now. Please try again.' };
   }
+}
+
+/* ── Asking for a place on a course, and applying for membership ────────── */
+
+const yes = (x: unknown) => x === true || x === 'yes';
+
+/**
+ * ASK FOR A PLACE ON A COURSE, or to be told when its dates are announced.
+ * It is a note to the office, not a booking: no place is kept and nothing is
+ * paid. Which courses and weeks exist comes from the site's own content,
+ * never from what the browser sends.
+ */
+export async function sendCourseEnquiry(input: Record<string, unknown>): Promise<Saved> {
+  const raw = input && typeof input === 'object' ? input : {};
+  if (typeof raw.website === 'string' && raw.website.trim() !== '') return { ok: false, message: 'That did not go through. Please try again in a minute.' };
+  const course = coursePage(String(raw.course ?? ''));
+  if (!course) return { ok: false, message: 'That course could not be found.' };
+  const name = line(raw.name, 120);
+  const email = line(raw.email, 254).toLowerCase();
+  const phone = line(raw.phone, 40);
+  const people = Number(raw.people);
+  const note = para(raw.note, 1000);
+  if (name.length < 2 || name.length > 120) return { ok: false, message: 'Please give your name.' };
+  if (!EMAIL.test(email) || email.length > 254) return { ok: false, message: 'Please check your email address. We reply to it.' };
+  if (phone && (!PHONE.test(phone) || phone.length > 40)) return { ok: false, message: 'Please check the telephone number, or leave it empty.' };
+  if (!Number.isInteger(people) || people < 1 || people > 6) return { ok: false, message: 'Please say how many places, from 1 to 6.' };
+  if (note.length > 1000) return { ok: false, message: 'Please shorten your note: it can be up to 1,000 characters.' };
+  const pairs: Pair[] = [['Course', course.title]];
+  let subject = course.title;
+  if (course.slug === 'five-day') {
+    const week = courseWeeks().find((w) => w.start === raw.week);
+    if (!week) return { ok: false, message: 'Please choose one of the course weeks.' };
+    pairs.push(['Week', week.label]);
+    subject = `${course.title}, ${week.label}`;
+  }
+  pairs.push(['How many places', String(people)]);
+  if (yes(raw.under18)) pairs.push(['Anybody under 18', 'Yes']);
+  if (note) pairs.push(['Note', note]);
+  return saveEnquiry(adminClient(), { kind: 'course', subject, name, email, phone: phone || null, pairs });
+}
+
+/**
+ * APPLY FOR MEMBERSHIP — the club's paper form, sent from the website. Every
+ * answer is checked here, the declarations must all be agreed to, and an
+ * applicant under 18 needs a parent or guardian's consent. It goes to the
+ * office and nowhere else; nothing is paid.
+ */
+export async function sendMembershipApplication(input: Record<string, unknown>): Promise<Saved> {
+  const raw = input && typeof input === 'object' ? input : {};
+  if (typeof raw.website === 'string' && raw.website.trim() !== '') return { ok: false, message: 'That did not go through. Please try again in a minute.' };
+  const f = (k: string, max = 120) => line(raw[k], max);
+  const need = (value: string, what: string, max = 120): string | null => (value.length < 1 ? `Please give ${what}.` : value.length > max ? `Please shorten ${what}.` : null);
+
+  const surname = f('surname');
+  const forename = f('forename');
+  const email = f('email', 254).toLowerCase();
+  const phones = { mobile: f('mobile', 40), home: f('homePhone', 40), work: f('workPhone', 40) };
+  const dob = f('dob', 10);
+  const address = para(raw.address, 400);
+  const postcode = f('postcode', 12);
+  const problem =
+    need(surname, 'your surname') ??
+    need(forename, 'your preferred forename') ??
+    need(address, 'your address', 400) ??
+    need(postcode, 'your postcode', 12) ??
+    need(f('emergencyName'), 'the name of your emergency contact, and their relationship to you') ??
+    need(f('emergencyPhone', 40), 'a telephone number for your emergency contact', 40);
+  if (problem) return { ok: false, message: problem };
+  if (!EMAIL.test(email) || email.length > 254) return { ok: false, message: 'Please check your email address. The office replies to it.' };
+  for (const p of [...Object.values(phones), f('emergencyPhone', 40)]) if (p && (!PHONE.test(p) || p.length > 40)) return { ok: false, message: 'Please check the telephone numbers.' };
+  if (!phones.mobile && !phones.home && !phones.work) return { ok: false, message: 'Please give at least one telephone number.' };
+  const born = /^\d{4}-\d{2}-\d{2}$/.test(dob) ? new Date(`${dob}T12:00:00Z`) : null;
+  const today = new Date();
+  if (!born || Number.isNaN(born.getTime()) || born > today || born.getUTCFullYear() < 1900) return { ok: false, message: 'Please give your date of birth.' };
+  let age = today.getUTCFullYear() - born.getUTCFullYear();
+  if (today.getUTCMonth() < born.getUTCMonth() || (today.getUTCMonth() === born.getUTCMonth() && today.getUTCDate() < born.getUTCDate())) age -= 1;
+
+  const type = membershipTypes.find((t) => t === raw.membershipType);
+  const reduced = reducedFees.find((t) => t === raw.reducedFee) ?? 'None';
+  if (!type) return { ok: false, message: 'Please choose which flying membership type you are applying for.' };
+  const agreed = Array.isArray(raw.agreed) ? raw.agreed : [];
+  if (!declarations.every((_, i) => agreed.includes(i))) return { ok: false, message: 'Please read and tick each of declarations 1 to 3.' };
+  const medical = medicalChoices.find((m) => m.id === raw.medical);
+  if (!medical) return { ok: false, message: 'Please choose one of the two statements in declaration 4.' };
+  if (!yes(raw.soloUnderstood)) return { ok: false, message: 'Please tick declaration 5, about the medical declaration needed before flying solo.' };
+  const signed = f('signed');
+  if (signed.length < 3) return { ok: false, message: 'Please type your full name to sign the application.' };
+  const guardian = f('guardianName');
+  if (age < 18 && (!yes(raw.guardianConsent) || guardian.length < 3)) return { ok: false, message: 'Applicants under 18 need a parent or guardian to give their consent and their name.' };
+  const long = [para(raw.help, 1500), f('certificates', 300), f('types', 300), f('sites', 300), f('heard', 300), f('emergencyAddress', 400), f('occupation')];
+  if (long[0].length > 1500 || long.slice(1, 6).some((x, i) => x.length > [300, 300, 300, 300, 400][i])) return { ok: false, message: 'One of your answers is too long. Please shorten it.' };
+
+  const yn = (k: string) => (raw[k] === 'yes' ? 'Yes' : raw[k] === 'no' ? 'No' : '');
+  const all: Pair[] = [
+    ['Flying membership type', type],
+    ['Reduced fee applicable', reduced],
+    ['Title', f('title', 20)],
+    ['Surname', surname],
+    ['Initials', f('initials', 12)],
+    ['Preferred forename', forename],
+    ['Date of birth', `${born.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })} (${age})`],
+    ['Occupation', f('occupation')],
+    ['Address', address],
+    ['Postcode', postcode.toUpperCase()],
+    ['E-mail', email],
+    ['Mobile', phones.mobile],
+    ['Home phone', phones.home],
+    ['Work phone', phones.work],
+    ['Emergency contact: name, relationship', f('emergencyName')],
+    ['Emergency contact: phone', f('emergencyPhone', 40)],
+    ['Emergency contact: address (if not as above)', f('emergencyAddress', 400)],
+    ['Declarations 1 to 3', 'Agreed'],
+    ['Declaration 4 (medical)', medical.text],
+    ['Declaration 5 (solo medical)', 'Understood'],
+    ['Solo medical declaration already held', yn('soloHeld')],
+    ['Signed (typed)', signed],
+    ...(age < 18 ? ([['Parent or guardian’s consent', `Given by ${guardian}`]] as Pair[]) : []),
+    ['Gliding certificates held', f('certificates', 300)],
+    ['Glider types flown', f('types', 300)],
+    ['Hours', f('hours', 20)],
+    ['Launches', f('launches', 20)],
+    ['Power hours', f('powerHours', 20)],
+    ['Sites flown', f('sites', 300)],
+    ['Last regular gliding (date)', f('lastGliding', 40)],
+    ['Instructor rating', yn('instructor')],
+    ['Can you help?', para(raw.help, 1500)],
+    ['First Aid Certificate', yn('firstAid')],
+    ['How did you hear of us?', f('heard', 300)],
+  ];
+  const pairs = all.filter(([, answer]) => answer !== '');
+  const name = `${forename} ${surname}`.slice(0, 120);
+  return saveEnquiry(adminClient(), { kind: 'membership', subject: reduced === 'None' ? type : `${type} (${reduced})`, name, email, phone: phones.mobile || phones.home || phones.work || null, pairs });
 }

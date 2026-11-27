@@ -2,7 +2,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { club, pounds, PRODUCTS } from '@/content/fly';
-import { GALLERY, contact, courseFacts, courseWeeks, fileUrl, type Block, type InfoPage, type Next, type Photo } from '@/content/public-site';
+import { COURSE_PAGES, GALLERY, contact, courseFacts, courseWeeks, fileUrl, type Block, type InfoPage, type Next, type Photo } from '@/content/public-site';
+import EnquiryForm from '@/components/fly/EnquiryForm';
 
 /**
  * THE CLUB'S PUBLIC INFORMATION PAGES — how a page from src/content/public-site.ts is
@@ -242,6 +243,22 @@ export function Blocks({ blocks }: { blocks: Block[] }) {
                 ))}
               </ul>
             );
+          case 'enquire': {
+            const course = COURSE_PAGES.find((c) => c.slug === b.course);
+            if (!course) return null;
+            // A course with dates offers them to choose from; one without asks to be told.
+            const weeks = b.course === 'five-day' ? courseWeeks().map((w) => ({ start: w.start, label: w.label })) : [];
+            return (
+              <EnquiryForm
+                key={key}
+                course={b.course}
+                courseName={course.title}
+                weeks={weeks}
+                button={weeks.length > 0 ? 'Ask for a place' : 'Tell me when the dates are announced'}
+                officeTel={club.office.tel}
+              />
+            );
+          }
           case 'list':
             return (
               <ul key={key} className="max-w-prose2 list-disc space-y-1.5 pl-6 text-ink marker:text-sky">
@@ -443,6 +460,9 @@ function Aside({ next }: { next: Next }) {
             <Link href="/book" className="pill-solid justify-center">
               Book a flight, {pounds(flight.pricePence)}
             </Link>
+            <Link href="/membership/apply" className="pill-line justify-center">
+              Apply for membership
+            </Link>
             <Link href="/membership" className="pill-line justify-center">
               Membership and fees
             </Link>
@@ -451,14 +471,19 @@ function Aside({ next }: { next: Next }) {
       )}
       {next === 'course' && (
         <div className="card-panel p-6">
-          <h2 className="text-2xl">Reserve a place</h2>
-          <p className="mt-2 text-inkMuted">£200 deposit per person, per course. Ring or email the office.</p>
+          <h2 className="text-2xl">Our courses</h2>
+          <ul className="mt-3 space-y-3">
+            {COURSE_PAGES.map((c) => (
+              <li key={c.slug}>
+                <Link href={`/courses/${c.slug}`} className="tap link font-semibold">
+                  {c.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
           <div className="mt-4 flex flex-col gap-2.5">
             <a href="tel:01298871207" className="pill-solid justify-center">
               Ring 01298 871207
-            </a>
-            <a href={`mailto:${contact.email}?subject=Residential%20course`} className="pill-line justify-center">
-              Email the office
             </a>
             <Link href={`/book?month=${courseWeeks()[0]?.start.slice(0, 7) ?? ''}`} className="pill-line justify-center">
               Course weeks on the calendar

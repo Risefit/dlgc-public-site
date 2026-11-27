@@ -114,6 +114,36 @@ revoke all on table public.fly_vouchers from anon, authenticated;
 
 
 -- ─────────────────────────────────────────────────────────────────────────
+-- WHAT PEOPLE SEND IN — membership applications, and requests for a place on
+-- a course. Each row is one form, kept as the questions and answers in the
+-- order the form asked them. They hold personal details (an address, a date
+-- of birth, an emergency contact), so, like the tables above, nobody can read
+-- or write them from a browser: only the site's own server, which shows them
+-- to signed-in staff on the office page. Staff delete a row once it has been
+-- dealt with.
+
+create table if not exists public.site_enquiries (
+  id          uuid        primary key default gen_random_uuid(),
+  kind        text        not null check (kind in ('membership', 'course')),
+  subject     text        not null check (char_length(subject) between 1 and 200),
+  name        text        not null check (char_length(name) between 2 and 120),
+  email       text        not null check (char_length(email) between 5 and 254),
+  phone       text                 check (phone is null or char_length(phone) <= 40),
+  details     jsonb       not null default '{}'::jsonb check (pg_column_size(details) < 40000),
+  status      text        not null default 'new' check (status in ('new', 'done')),
+  created_at  timestamptz not null default now(),
+  handled_at  timestamptz,
+  handled_by  uuid        references auth.users (id) on delete set null
+);
+
+create index if not exists site_enquiries_recent on public.site_enquiries (created_at desc);
+create index if not exists site_enquiries_email on public.site_enquiries (email, created_at);
+
+alter table public.site_enquiries enable row level security;
+revoke all on public.site_enquiries from anon, authenticated;
+
+
+-- ─────────────────────────────────────────────────────────────────────────
 -- THE FIRST STAFF SIGN-IN (do this once, after the above has run)
 --
 -- 1. Supabase → Authentication → Users → Add user → Create new user.

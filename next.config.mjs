@@ -9,7 +9,6 @@ const nextConfig = {
   async redirects() {
     return [
       { source: '/glide-with-us', destination: '/learn-to-glide', permanent: false },
-      { source: '/courses', destination: '/learn-to-glide#courses', permanent: false },
     ];
   },
   images: {

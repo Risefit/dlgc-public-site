@@ -46,6 +46,7 @@ export type Block =
   | { t: 'p'; text: string }
   | { t: 'h'; text: string; id?: string }
   | { t: 'courseWeeks' }
+  | { t: 'enquire'; course: CourseId }
   | { t: 'list'; items: string[] }
   | { t: 'facts'; items: [string, string][] }
   | { t: 'photo'; photo: Photo }
@@ -59,6 +60,9 @@ export type Block =
   | { t: 'film'; photo: Photo; href: string; text: string }
   | { t: 'gallery' }
   | { t: 'contact' };
+
+/** The courses the club runs. The id is part of the page's address: /courses/<id>. */
+export type CourseId = 'solo-in-summer' | 'five-day';
 
 /** Which invitation closes the page: book a flight, join, a course, or plan a visit. */
 export type Next = 'flight' | 'join' | 'course' | 'visit';
@@ -150,7 +154,7 @@ export const welcome = {
   offers: [
     { href: '/the-flight', title: 'Gliding experiences', text: 'Glider Flight Experiences include pre-flight briefings, one launch with an instructor and flying for around 10 minutes.' },
     { href: '/membership', title: 'Join the club', text: 'Become a member to access all the facilities of our club: learn to glide, fly your own glider, and join in the social side of club life.' },
-    { href: '/learn-to-glide#courses', title: 'Gliding courses', text: 'Our week-long residential courses include flights and simulator time, with the aim of progressing towards pilots going solo.' },
+    { href: '/courses', title: 'Gliding courses', text: 'Our week-long residential courses include flights and simulator time, with the aim of progressing towards pilots going solo.' },
   ],
   featuresTitle: 'A great location, year-round flying and a supportive, friendly environment',
   features: [
@@ -188,7 +192,7 @@ export const courseFacts = {
   deposit: 'a £200 deposit per person, per course, reserves your place',
   tel: '01298 871207',
   email: 'dlgc@glidingclub.org.uk',
-  href: '/learn-to-glide#courses',
+  href: '/courses/five-day',
 };
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -427,18 +431,17 @@ export const PAGES: InfoPage[] = [
   },
 
   {
-    // The present website's "Our offer" page (the ways to fly, and the twenty
-    // questions) and its "Residential courses" page, as one page: everything
-    // either said is here. /glide-with-us and /courses still work and land
-    // here (next.config.mjs).
+    // The present website's "Our offer" page: the ways to fly, and the twenty
+    // questions. /glide-with-us still works and lands here (next.config.mjs).
+    // The courses have a page each under /courses.
     slug: 'learn-to-glide',
-    menu: 'Learn to glide, and courses',
+    menu: 'Learn to glide',
     title: 'Learn to glide',
     eyebrow: 'Glide with us',
-    lead: 'A single flight, a week’s course or a lifetime’s hobby. The ways to start, the five-day residential courses, and the questions people ask.',
-    description: 'Learning to glide at Camphill in the Peak District: the ways to start, five-day residential courses at £995 with summer 2027 dates, and answers to common questions.',
+    lead: 'A single flight, a course or a lifetime’s hobby. The ways to start, and the questions people ask before they do.',
+    description: 'Learning to glide at Camphill in the Peak District: the ways to start, the courses, and answers to twenty common questions.',
     hero: P.yellowOnTheWire,
-    next: 'course',
+    next: 'join',
     blocks: [
       { t: 'h', text: 'Ways to start' },
       {
@@ -446,51 +449,18 @@ export const PAGES: InfoPage[] = [
         items: [
           { href: '/the-flight', title: 'Glider experiences', text: 'Glider Flight Experiences start with a pre-flight briefing, one winch launch and flying for around 10 minutes.' },
           { href: '/membership', title: 'Join our club', text: 'Become a member to access all the facilities of our club: learn to glide, fly your own glider, and take part in social activities.' },
-          { href: '/learn-to-glide#courses', title: 'Residential courses', text: 'Our week-long residential courses include flights and simulator time, with the aim of progressing towards pilots going solo.' },
+          { href: '/courses', title: 'Courses', text: 'Solo in Summer, four weeks with solo as the aim; and our week-long residential courses, with flights and simulator time.' },
           { href: '/fleet', title: 'Our fleet', text: 'Learn more about the aircraft that the Derbyshire & Lancashire Gliding Club operates.' },
         ],
       },
-      { t: 'h', text: 'Residential courses', id: 'courses' },
-      { t: 'p', text: 'Our immersive five-day residential courses cost £995, which includes your flying fees, five nights’ accommodation from Sunday and all main meals.' },
+      { t: 'h', text: 'Courses', id: 'courses' },
       {
-        t: 'facts',
+        t: 'pages',
         items: [
-          ['Price', '£995 per person'],
-          ['Includes', 'Flying fees, five nights’ accommodation from Sunday, and all main meals'],
-          ['Group', 'Three course members to their own dedicated instructor for the week'],
-          ['Summer 2027', 'Weeks commencing 5th July, 19th July and 9th August'],
-          ['To reserve', '£200 deposit per person, per course'],
+          { href: '/courses/solo-in-summer', title: 'Solo in Summer', text: 'Four weeks in the school summer holidays, with one aim: flying a glider on your own. New for summer 2027.' },
+          { href: '/courses/five-day', title: 'Five-day residential course', text: 'Our week-long residential courses include flights and simulator time, with the aim of progressing towards pilots going solo. £995.' },
         ],
       },
-      { t: 'p', text: 'You will become a temporary member of the club for the duration of your stay and three months afterwards, which enables you to use all of our facilities accordingly.' },
-      { t: 'p', text: 'With a ratio of three course members to their own dedicated instructor for the week, the team of four work together to become self-sufficient on the airfield, supporting and encouraging each other completing various tasks including manoeuvring and retrieving gliders on the airfield, whilst also reinforcing the theory learned in the classroom.' },
-      { t: 'photos', photos: [P.twoInThePuchacz, P.alongTheWing] },
-      { t: 'p', text: 'Our residential courses are led by highly experienced, qualified gliding instructors and include all flying and instruction in our dual-control gliders and the chance to experience time on our three-screen flight simulator; the overall aim of our courses is to give your new gliding hobby a real head start.' },
-      { t: 'h', text: 'Who the courses are for' },
-      { t: 'p', text: 'The courses are aimed at those who are typically going to be gliding or flying enthusiasts who may have flown a little or not at all and who are interested in learning to fly.' },
-      { t: 'p', text: 'The courses are also suitable for those who want to come to the Peak District to learn a wide variety of skills, to become better, safer, and well-rounded pilots.' },
-      { t: 'h', text: 'Flying, and the weather' },
-      { t: 'p', text: 'Our aim is to provide you with as much instruction and flying time as is reasonably safe and practical within our normal flying operations.' },
-      { t: 'p', text: 'However, gliding is very weather dependent, and our airfield is 1,350 ft above sea level, so we cannot give any commitment on the amount of time you’ll be offered. If adverse weather conditions prevent flying, then detailed ground briefings will be given along with the use of our flight simulator to continue flight instruction.' },
-      { t: 'photos', photos: [P.headOn, P.overTheValley, P.puchaczParked] },
-      { t: 'h', text: 'Summer 2027 dates, and how to book', id: 'course-dates' },
-      { t: 'courseWeeks' },
-      { t: 'p', text: 'In summer 2027 we will be running courses on the weeks commencing 5th July, 19th July and 9th August.' },
-      { t: 'p', text: 'To reserve your place please pay the £200 deposit (per person, per course). Please contact the office on [01298 871207](tel:01298871207) or email [dlgc@glidingclub.org.uk](mailto:dlgc@glidingclub.org.uk).' },
-      { t: 'h', text: 'Before you book' },
-      { t: 'p', text: 'Before you book on to one of our residential courses it is important that you satisfy the following criteria:' },
-      {
-        t: 'facts',
-        items: [
-          ['Height', 'Between 1.52 m and 1.88 m (5′ and 6′1″)'],
-          ['Weight', 'Maximum 95 kg / 210 lbs / 15 stone'],
-          ['Agility', 'Able to get in and out of a bath unaided'],
-          ['General health', 'You should be physically fit and well. The nature of our airfield may limit access for the less physically able.'],
-          ['Overall health', 'You will be asked to declare your fitness to fly a glider, free from certain physical or mental conditions that might specifically impact on your ability to fly in a glider and that might put your own or another’s safety at risk.'],
-        ],
-      },
-      { t: 'p', text: 'Please contact us to discuss your requirements (dietary or otherwise) and we’ll do our best to accommodate you.' },
-      { t: 'p', text: 'Terms and conditions apply.' },
       { t: 'h', text: 'Frequently asked questions', id: 'questions' },
       { t: 'faq', items: glidingFaq },
     ],
@@ -507,12 +477,10 @@ export const PAGES: InfoPage[] = [
     next: 'join',
     blocks: [
       {
-        t: 'docs',
-        items: [
-          { label: 'Membership fees 2026', file: '2026/02/Membership-fees-2026.pdf' },
-          { label: 'Membership application form', file: '2024/06/Gliding-Club-Membership.pdf' },
-        ],
+        t: 'pages',
+        items: [{ href: '/membership/apply', title: 'Apply for membership', text: 'Fill in the application here, on this website. It takes about ten minutes.' }],
       },
+      { t: 'docs', items: [{ label: 'Membership fees 2026', file: '2026/02/Membership-fees-2026.pdf' }] },
       { t: 'p', text: 'At DLGC, we pride ourselves on our legacy as, since 1935, we have been the only gliding club in Derbyshire.' },
       { t: 'p', text: 'We are a family of glider pilots, instructors and support personnel, with the experience and facilities to provide insight, educate and inspire you to develop your skills as a pilot, mechanic and member of our community here at Derbyshire & Lancashire Gliding Club.' },
       { t: 'photo', photo: P.besideTheGlider },
@@ -723,6 +691,149 @@ export const PAGES: InfoPage[] = [
     blocks: [{ t: 'contact' }],
   },
 ];
+
+
+/* ── The courses: a page each, under /courses ───────────────────────────── */
+
+/**
+ * SOLO IN SUMMER is a new course, set out by the club's website editor in
+ * November 2026: four weeks, about £2,000, two courses in the school summer
+ * holidays, and half-price membership for the first year afterwards. THAT IS
+ * ALL THAT HAS BEEN DECIDED, so that is all the page promises. The dates, the
+ * final price and what it covers are still to come: when the club has them,
+ * put them in `soloInSummer` below and in the page's words. Until then the
+ * page takes names, not bookings or money.
+ *
+ * IT DOES NOT PROMISE THAT ANYBODY WILL GO SOLO. Nobody can: a pilot flies
+ * alone when their instructor says they are ready, and the weather has its
+ * say. The page says so in the club's own words. Do not harden "the aim" into
+ * a guarantee.
+ */
+export const soloInSummer = {
+  name: 'Solo in Summer',
+  length: 'Four weeks',
+  price: 'About £2,000',
+  when: 'Two courses in the school summer holidays, 2027',
+  /** '' until the club has fixed them */
+  dates: '',
+  after: 'Half-price club membership for your first year after you complete the course',
+};
+
+export const COURSE_PAGES: (InfoPage & { slug: CourseId; card: string })[] = [
+  {
+    slug: 'solo-in-summer',
+    menu: 'Solo in Summer',
+    card: 'Four weeks in the school summer holidays, with one aim: flying a glider on your own. About £2,000, and half-price membership for your first year afterwards.',
+    title: 'Solo in Summer',
+    eyebrow: 'New for summer 2027',
+    lead: 'Four weeks of flying in the school summer holidays, with one aim: to take you from your first launch to flying a glider on your own.',
+    description: 'Solo in Summer: a four-week gliding course at Camphill in the school summer holidays, aiming to take you to your first solo flight. About £2,000, with half-price membership for the first year afterwards.',
+    hero: P.steepClimb,
+    next: 'course',
+    blocks: [
+      {
+        t: 'facts',
+        items: [
+          ['Length', soloInSummer.length],
+          ['When', `${soloInSummer.when}. Dates to be announced`],
+          ['Price', `${soloInSummer.price}. The final price, and what it covers, will be published with the dates`],
+          ['Afterwards', soloInSummer.after],
+        ],
+      },
+      { t: 'p', text: 'Most people learn to glide a day at a time, fitted in around everything else. Solo in Summer is the other way to do it: four weeks set aside, flying as often as the weather allows, with the same instructors and the same gliders the club trains all its pilots in.' },
+      { t: 'p', text: 'We plan to run two courses in the school summer holidays of 2027. The dates are not fixed yet. Leave your name below and you will be the first to hear when they are.' },
+      { t: 'enquire', course: 'solo-in-summer' },
+      { t: 'h', text: 'How you learn' },
+      { t: 'p', text: 'All training flights are done in a two-seater, dual control glider, with an instructor. The normal format is a tandem arrangement, where the instructor sits in the rear, and the student sits in the front.' },
+      { t: 'p', text: 'Although the club is known as a hill-top ridge site, you will learn to exploit thermals and wave lift as well.' },
+      { t: 'p', text: 'Even when the weather doesn’t allow for extended soaring or in-flight training, instruction is available in the clubhouse briefing room, and our three-screen flight simulator enables realistic glider flight training without leaving the ground.' },
+      { t: 'photo', photo: P.twoInThePuchacz },
+      { t: 'h', text: 'About going solo' },
+      { t: 'p', text: '“Flying solo” is when you fly the glider without an instructor. It is the first step towards becoming a licensed pilot.' },
+      { t: 'p', text: 'You will only fly solo when you feel ready and your instructor agrees that you are fully prepared for it. Everyone learns at their own pace, and gliding is very weather dependent, so solo is the aim of the course and not something anybody can promise by a date.' },
+      { t: 'p', text: 'Before flying solo you will have to give the club a medical self-declaration, endorsed by your GP unless exempt by BGA rules, that you meet DVLA Group 1 medical standards. The club can provide the form.' },
+      { t: 'h', text: 'Afterwards' },
+      { t: 'p', text: 'Complete the course and your first year of club membership is half price, so you can keep flying while it is fresh.' },
+      { t: 'p', text: 'Going solo is just the first step on a much longer journey of development and discovery if you so choose. Others go on to gain skills and endorsements allowing them to fly aerobatics, or cross-country.' },
+      {
+        t: 'pages',
+        items: [
+          { href: '/membership', title: 'Membership', text: 'What being a member of the club gives you, and what it asks of you.' },
+          { href: '/junior-gliding', title: 'Junior gliding', text: 'Under 26? Discounts on membership, launches and soaring, and the Junior Credit Scheme.' },
+        ],
+      },
+      { t: 'h', text: 'Before you put your name down' },
+      { t: 'p', text: 'Gliders are built to limits, so everybody flying needs to meet these:' },
+      {
+        t: 'facts',
+        items: [
+          ['Height', 'Between 1.52 m and 1.88 m (5′ and 6′1″)'],
+          ['Weight', 'Maximum 95 kg / 210 lbs / 15 stone'],
+          ['Agility', 'Able to get in and out of a bath unaided'],
+          ['General health', 'You should be physically fit and well. The nature of our airfield may limit access for the less physically able.'],
+        ],
+      },
+      { t: 'p', text: 'If you are under 18, a parent or guardian will need to give their consent. Not sure whether the course is right for you? Ring the office on [01298 871270](tel:01298871270) and ask.' },
+    ],
+  },
+  {
+    slug: 'five-day',
+    menu: 'Five-day residential course',
+    card: 'Five days at Camphill with your own instructor for the week. £995 including flying, five nights’ accommodation and all main meals. Three weeks in summer 2027.',
+    title: 'Five-day residential course',
+    eyebrow: 'Five days at Camphill',
+    lead: 'Our immersive five-day residential courses cost £995, which includes your flying fees, five nights’ accommodation from Sunday and all main meals.',
+    description: 'Five-day residential gliding courses in the Peak District: £995 including flying, five nights’ accommodation and main meals. Summer 2027 dates.',
+    hero: P.bigSky,
+    next: 'course',
+    blocks: [
+      {
+        t: 'facts',
+        items: [
+          ['Price', '£995 per person'],
+          ['Includes', 'Flying fees, five nights’ accommodation from Sunday, and all main meals'],
+          ['Group', 'Three course members to their own dedicated instructor for the week'],
+          ['Summer 2027', 'Weeks commencing 5th July, 19th July and 9th August'],
+          ['To reserve', '£200 deposit per person, per course'],
+        ],
+      },
+      { t: 'p', text: 'You will become a temporary member of the club for the duration of your stay and three months afterwards, which enables you to use all of our facilities accordingly.' },
+      { t: 'p', text: 'With a ratio of three course members to their own dedicated instructor for the week, the team of four work together to become self-sufficient on the airfield, supporting and encouraging each other completing various tasks including manoeuvring and retrieving gliders on the airfield, whilst also reinforcing the theory learned in the classroom.' },
+      { t: 'photos', photos: [P.twoInThePuchacz, P.alongTheWing] },
+      { t: 'p', text: 'Our residential courses are led by highly experienced, qualified gliding instructors and include all flying and instruction in our dual-control gliders and the chance to experience time on our three-screen flight simulator; the overall aim of our courses is to give your new gliding hobby a real head start.' },
+      { t: 'h', text: 'Who the courses are for' },
+      { t: 'p', text: 'The courses are aimed at those who are typically going to be gliding or flying enthusiasts who may have flown a little or not at all and who are interested in learning to fly.' },
+      { t: 'p', text: 'The courses are also suitable for those who want to come to the Peak District to learn a wide variety of skills, to become better, safer, and well-rounded pilots.' },
+      { t: 'h', text: 'Flying, and the weather' },
+      { t: 'p', text: 'Our aim is to provide you with as much instruction and flying time as is reasonably safe and practical within our normal flying operations.' },
+      { t: 'p', text: 'However, gliding is very weather dependent, and our airfield is 1,350 ft above sea level, so we cannot give any commitment on the amount of time you’ll be offered. If adverse weather conditions prevent flying, then detailed ground briefings will be given along with the use of our flight simulator to continue flight instruction.' },
+      { t: 'photos', photos: [P.headOn, P.overTheValley, P.puchaczParked] },
+      { t: 'h', text: 'Summer 2027 dates, and how to book', id: 'course-dates' },
+      { t: 'courseWeeks' },
+      { t: 'p', text: 'In summer 2027 we will be running courses on the weeks commencing 5th July, 19th July and 9th August.' },
+      { t: 'p', text: 'To reserve your place please pay the £200 deposit (per person, per course). Please contact the office on [01298 871207](tel:01298871207) or email [dlgc@glidingclub.org.uk](mailto:dlgc@glidingclub.org.uk).' },
+      { t: 'h', text: 'Ask for a place', id: 'ask' },
+      { t: 'p', text: 'Or send us your details here and the office will come back to you about the week you want and the deposit.' },
+      { t: 'enquire', course: 'five-day' },
+      { t: 'h', text: 'Before you book' },
+      { t: 'p', text: 'Before you book on to one of our residential courses it is important that you satisfy the following criteria:' },
+      {
+        t: 'facts',
+        items: [
+          ['Height', 'Between 1.52 m and 1.88 m (5′ and 6′1″)'],
+          ['Weight', 'Maximum 95 kg / 210 lbs / 15 stone'],
+          ['Agility', 'Able to get in and out of a bath unaided'],
+          ['General health', 'You should be physically fit and well. The nature of our airfield may limit access for the less physically able.'],
+          ['Overall health', 'You will be asked to declare your fitness to fly a glider, free from certain physical or mental conditions that might specifically impact on your ability to fly in a glider and that might put your own or another’s safety at risk.'],
+        ],
+      },
+      { t: 'p', text: 'Please contact us to discuss your requirements (dietary or otherwise) and we’ll do our best to accommodate you.' },
+      { t: 'p', text: 'Terms and conditions apply.' },
+    ],
+  },
+];
+
+export const coursePage = (slug: string) => COURSE_PAGES.find((p) => p.slug === slug);
 
 /* ── Visiting pilots ────────────────────────────────────────────────────── */
 
@@ -1006,6 +1117,9 @@ export const GALLERY: Photo[] = [
 export const page = (slug: string) => PAGES.find((p) => p.slug === slug);
 export const visitingPage = (slug: string) => VISITING_PAGES.find((p) => p.slug === slug);
 
+/** The club's paper application form, for anybody who would rather post one. */
+export const membershipFormPdf: Doc = { label: 'The paper application form', file: '2024/06/Gliding-Club-Membership.pdf' };
+
 /** The whole public site, grouped, for the menu and the foot of every page. */
 export const SITE_MENU: { title: string; items: { href: string; text: string }[] }[] = [
   {
@@ -1021,10 +1135,19 @@ export const SITE_MENU: { title: string; items: { href: string; text: string }[]
   {
     title: 'Learn to glide',
     items: [
-      { href: '/learn-to-glide', text: 'Learn to glide, and courses' },
+      { href: '/learn-to-glide', text: 'Learn to glide' },
       { href: '/membership', text: 'Membership' },
+      { href: '/membership/apply', text: 'Apply for membership' },
       { href: '/junior-gliding', text: 'Junior gliding' },
       { href: '/fleet', text: 'Our fleet' },
+    ],
+  },
+  {
+    title: 'Courses',
+    items: [
+      { href: '/courses', text: 'All courses' },
+      { href: '/courses/solo-in-summer', text: 'Solo in Summer' },
+      { href: '/courses/five-day', text: 'Five-day residential course' },
     ],
   },
   {

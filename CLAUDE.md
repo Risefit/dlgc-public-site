@@ -55,9 +55,12 @@ src/
 │   │   ├── thanks/           The receipt
 │   │   ├── v/[code]/         One booking or voucher. The code is the key to it
 │   │   ├── [page]/           The information pages (learn to glide, membership, fleet …)
+│   │   ├── courses/          The courses: a page listing them, and a page each
+│   │   ├── membership/apply/ The membership application, as a form
 │   │   ├── visiting-pilots/  Visiting pilots, and its eight pages
 │   │   └── actions.ts        What a visitor can do. Everything they send is checked here
-│   ├── office/               STAFF ONLY: bookings, sessions, vouchers, staff sign-ins
+│   ├── office/               STAFF ONLY: bookings, sessions, vouchers, applications and
+│   │                         course requests, staff sign-ins
 │   ├── api/stripe/           Where Stripe tells the site a payment was made
 │   ├── sitemap.ts robots.ts  For search engines
 │   └── globals.css           Type, bands, .card / .link / .tap / .pill helpers
@@ -65,9 +68,11 @@ src/
 ├── components/office/        The staff sign-in form and the staff list
 ├── content/                  ← MOST EDITS HAPPEN HERE. Plain words, no code
 │   ├── fly.ts                The flight: price, sales words, who can fly, questions
+│   ├── membership-form.ts    What the membership application asks and declares
 │   └── public-site.ts        Every other page, as lists of blocks
 └── lib/                      fly.ts (the booking engine), stripe.ts, fly-orders.ts
-                              (what happens when money arrives), mail.ts, staff.ts
+                              (what happens when money arrives), enquiries.ts (what
+                              people send in), mail.ts, staff.ts
 middleware.ts                 The lock on /office. Nothing else passes through it
 supabase/setup.sql            The whole database. Run once
 scripts/copy-public-files.mjs Copies photographs and PDFs in from the present website
@@ -86,15 +91,40 @@ scripts/copy-public-files.mjs Copies photographs and PDFs in from the present we
   how many places a course has is not published. Pressing a course day says how to
   reserve and books nothing. Do not turn that into an online sale without the club giving
   the number of places and its terms for the deposit.
-- "Learn to glide" (`/learn-to-glide`) is the present website's "Our offer" page and its
-  "Residential courses" page as one. `/glide-with-us` and `/courses` redirect to it
-  (`next.config.mjs`). When pages are merged, add a redirect; never just remove one.
+- "Learn to glide" (`/learn-to-glide`) is the present website's "Our offer" page: the
+  ways to start and the twenty questions. `/glide-with-us` redirects to it
+  (`next.config.mjs`). When a page is merged or moved, add a redirect; never just remove one.
 - A date can be changed online until `CHANGE_UNTIL_DAYS` (2) days before; after that the
   office does it. A session cancelled for weather frees everybody in it to rebook, free.
 - While there is no `STRIPE_SECRET_KEY` the site is a **preview**: the pay step is a
   stand-in page, every booking is marked as a test, an orange strip says so on every page
   and search engines are kept out. With a Stripe *test* key it is still a preview. Only a
   *live* key removes the strip.
+
+## Courses, and what people send in
+
+- **Courses have a page each under `/courses`** (`COURSE_PAGES` in
+  `src/content/public-site.ts`), and "Courses" in the top menu opens them.
+- **Solo in Summer is a new course, and only its outline is decided**: four weeks, about
+  £2,000, two courses in the school summer holidays of 2027, and half-price membership for
+  the first year afterwards (the website editor's brief, November 2026). The page says
+  that and no more. It gives no dates, no list of what the price covers and no number of
+  places, because the club has not set them; put them in when it has. **It never promises
+  that anybody will go solo**: a pilot flies alone when the instructor says so, and the
+  page says this in the club's own words. Do not turn "the aim" into a guarantee.
+- **Neither course is sold online.** Each page has a short form that sends a note to the
+  office ("ask for a place", or "tell me when the dates are announced"). No place is kept
+  and nothing is paid.
+- **The membership application** (`/membership/apply`) is the club's paper form as a web
+  form, question for question. Its wording is in `src/content/membership-form.ts`; the
+  declarations are the club's, word for word, and are not to be reworded. Nothing is paid
+  with it. An applicant under 18 needs a parent or guardian's consent, and the server
+  works the age out for itself.
+- **Both go to the table `site_enquiries`** (`src/lib/enquiries.ts`), which only the
+  server can reach, and are read by staff on `/office`, who mark them dealt with and
+  delete them once copied to the club's own records. They hold an address, a date of
+  birth and an emergency contact: never log them, and never put them in an email (the
+  note that tells the office something has arrived carries no details, on purpose).
 
 ## How the page order was chosen
 
@@ -126,6 +156,12 @@ are all still refused.
   stricter is used.
 - Whether the refund terms in the club's PDF are still what it wants, and fair in law.
 - "Change your date online up to 2 days before" is a proposal, not club policy.
+- **Solo in Summer**: the dates, the final price and what it covers, how many places, any
+  age limits, and the CFI's agreement to the wording about going solo. And the terms of
+  the half-price first year of membership.
+- The membership form: whether "Country" is a reduced fee or a membership type (the paper
+  form lists it under reduced fees; the fee sheet lists it as a category), and what the
+  office tells an applicant about paying.
 - Real reviews, and a photograph from the cockpit, with the agreement of anybody in it.
 - People named on the pages (junior members quoted, the clubhouse hosts, a photographer)
   are named because the present public website names them. Take a name out on request.

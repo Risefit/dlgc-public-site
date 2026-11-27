@@ -330,3 +330,63 @@ export async function removeStaff(id: string): Promise<Outcome> {
     return refuse(e);
   }
 }
+
+/* ── Membership applications and course requests ────────────────────────── */
+
+export type EnquiryRow = { id: string; kind: 'membership' | 'course'; subject: string; name: string; email: string; phone: string | null; pairs: [string, string][]; status: 'new' | 'done'; at: string };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** What has been sent in from the website, newest first. `ready` is false until the table exists. */
+export async function listEnquiries(): Promise<{ ready: boolean; rows: EnquiryRow[] }> {
+  try {
+    const { admin } = await requireStaff();
+    const { data, error } = await admin.from('site_enquiries').select('id, kind, subject, name, email, phone, details, status, created_at').order('created_at', { ascending: false }).limit(300);
+    if (error) return { ready: false, rows: [] };
+    return {
+      ready: true,
+      rows: (data ?? []).map((r) => ({
+        id: r.id as string,
+        kind: r.kind as EnquiryRow['kind'],
+        subject: r.subject as string,
+        name: r.name as string,
+        email: r.email as string,
+        phone: (r.phone as string | null) ?? null,
+        pairs: Array.isArray((r.details as { pairs?: unknown })?.pairs) ? ((r.details as { pairs: [string, string][] }).pairs.filter((p) => Array.isArray(p) && typeof p[0] === 'string' && typeof p[1] === 'string') as [string, string][]) : [],
+        status: r.status as EnquiryRow['status'],
+        at: r.created_at as string,
+      })),
+    };
+  } catch {
+    return { ready: false, rows: [] };
+  }
+}
+
+/** Mark one as dealt with, or put it back. */
+export async function setEnquiryDone(id: string, done: boolean): Promise<Outcome> {
+  try {
+    const { me, admin } = await requireStaff();
+    if (typeof id !== 'string' || !UUID.test(id)) return { ok: false, message: 'That entry could not be found.' };
+    const { data, error } = await admin.from('site_enquiries').update(done === true ? { status: 'done', handled_at: new Date().toISOString(), handled_by: me.id } : { status: 'new', handled_at: null, handled_by: null }).eq('id', id).select('id');
+    if (error || !data || data.length === 0) return { ok: false, message: 'That entry could not be found.' };
+    return { ok: true, message: done === true ? 'Marked as dealt with.' : 'Put back among the new ones.' };
+  } catch (e) {
+    return refuse(e);
+  }
+}
+
+/**
+ * DELETE ONE, for good. For when it has been dealt with and copied to where
+ * the club keeps such things: the website should not go on holding somebody's
+ * address and date of birth for no reason.
+ */
+export async function deleteEnquiry(id: string): Promise<Outcome> {
+  try {
+    const { admin } = await requireStaff();
+    if (typeof id !== 'string' || !UUID.test(id)) return { ok: false, message: 'That entry could not be found.' };
+    const { data, error } = await admin.from('site_enquiries').delete().eq('id', id).select('id');
+    if (error || !data || data.length === 0) return { ok: false, message: 'That entry could not be found.' };
+    return { ok: true, message: 'Deleted from the website.' };
+  } catch (e) {
+    return refuse(e);
+  }
+}

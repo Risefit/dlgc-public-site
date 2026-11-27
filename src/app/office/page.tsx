@@ -2,8 +2,9 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import FlightsAdmin from '@/components/FlightsAdmin';
 import StaffPanel from '@/components/office/StaffPanel';
+import EnquiriesPanel from '@/components/office/EnquiriesPanel';
 import { currentStaff } from '@/lib/staff';
-import { listStaff, loadFlights, signOut } from './actions';
+import { listEnquiries, listStaff, loadFlights, signOut } from './actions';
 
 export const metadata = { title: 'Flight bookings' };
 export const dynamic = 'force-dynamic';
@@ -18,7 +19,7 @@ export const maxDuration = 60;
 export default async function OfficePage() {
   const me = await currentStaff();
   if (!me) redirect('/office/login');
-  const [data, staff] = await Promise.all([loadFlights(), listStaff()]);
+  const [data, staff, enquiries] = await Promise.all([loadFlights(), listStaff(), listEnquiries()]);
   return (
     <>
       <header className="ground-dark">
@@ -28,7 +29,7 @@ export default async function OfficePage() {
             <h1 className="display mt-1 text-4xl text-white lg:text-5xl">
               Flight <em>bookings</em>
             </h1>
-            <p className="mt-2 max-w-2xl text-white/90">Open sessions, see who is coming, cancel for weather, issue a voucher.</p>
+            <p className="mt-2 max-w-2xl text-white/90">Open sessions, see who is coming, cancel for weather, issue a voucher. Membership applications and course requests are further down.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link href="/" className="pill-ghost">
@@ -50,6 +51,7 @@ export default async function OfficePage() {
         ) : (
           <FlightsAdmin data={data} />
         )}
+        <EnquiriesPanel ready={enquiries.ready} rows={enquiries.rows} />
         <StaffPanel staff={staff} />
       </main>
     </>

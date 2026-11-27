@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { PAGES, VISITING_PAGES } from '@/content/public-site';
+import { COURSE_PAGES, PAGES, VISITING_PAGES } from '@/content/public-site';
 import { flyAddress } from '@/lib/fly-orders';
 
 /** The list of public pages, for search engines: /sitemap.xml. */
@@ -11,6 +11,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/gift',
     '/redeem',
     ...PAGES.map((p) => `/${p.slug}`),
+    '/membership/apply',
+    '/courses',
+    ...COURSE_PAGES.map((p) => `/courses/${p.slug}`),
     '/visiting-pilots',
     ...VISITING_PAGES.map((p) => `/visiting-pilots/${p.slug}`),
   ];
