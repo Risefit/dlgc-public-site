@@ -23,12 +23,14 @@ export default function Courses() {
       ['Length', soloInSummer.length],
       ['When', `${soloInSummer.when}. Dates to be announced`],
       ['Price', soloInSummer.price],
+      ['Places', soloInSummer.places],
       ['Afterwards', soloInSummer.after],
     ],
     'five-day': [
       ['Length', 'Five days, living at the club'],
       ['When', weeks.map((w) => w.label).join(' · ')],
       ['Price', `${courseFacts.price} per person`],
+      ['Places', 'Six people at most on each course'],
       ['Includes', 'Flying fees, five nights’ accommodation from Sunday, and all main meals'],
     ],
   };

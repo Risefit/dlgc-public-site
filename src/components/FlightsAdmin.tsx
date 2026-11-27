@@ -39,7 +39,8 @@ export default function FlightsAdmin({ data }: { data: FlightsData }) {
   const [to, setTo] = useState('');
   const [weekdays, setWeekdays] = useState<number[]>([6, 0]);
   const [sessions, setSessions] = useState<string[]>(['morning', 'afternoon']);
-  const [capacity, setCapacity] = useState(4);
+  const [capacity, setCapacity] = useState(3);
+  const [all, setAll] = useState(false);
   const [vName, setVName] = useState('');
   const [vNote, setVNote] = useState('');
   const [vCount, setVCount] = useState(1);
@@ -66,6 +67,18 @@ export default function FlightsAdmin({ data }: { data: FlightsData }) {
   const chip = (on: boolean) => `tap rounded-full border-2 px-4 py-2 text-sm font-semibold transition-colors ${on ? 'border-navy bg-navy text-white' : 'border-skyLine bg-white text-navy hover:border-sky'}`;
 
   const upcoming = data.sessions.filter((s) => s.day >= data.today);
+  // The whole season is hundreds of sessions. Show the ones that need looking
+  // at — the next three weeks, and any with somebody in them or changed from
+  // open — and the rest on request.
+  const soon = new Date(`${data.today}T12:00:00Z`);
+  soon.setUTCDate(soon.getUTCDate() + 21);
+  const until = soon.toISOString().slice(0, 10);
+  const first = upcoming[0]?.day ?? data.today;
+  const firstWeeks = new Date(`${first}T12:00:00Z`);
+  firstWeeks.setUTCDate(firstWeeks.getUTCDate() + 13);
+  const startUntil = firstWeeks.toISOString().slice(0, 10);
+  const matters = (s: Session) => s.day <= until || s.day <= startUntil || s.flyers.length > 0 || s.held > 0 || s.status !== 'open';
+  const shown = all ? upcoming : upcoming.filter(matters);
   const booked = upcoming.reduce((n, s) => n + s.flyers.filter((f) => f.status === 'booked' && !f.demo).length, 0);
 
   if (!data.ready) {
@@ -166,11 +179,11 @@ export default function FlightsAdmin({ data }: { data: FlightsData }) {
       {/* ── Open sessions ──────────────────────────────────────────────── */}
       <section aria-labelledby="open-h">
         <h2 id="open-h" className="display text-2xl lg:text-3xl">
-          Open sessions for booking
+          Open extra sessions
         </h2>
         <p className="mb-3 mt-1 max-w-prose2 text-inkMuted">
-          The public can only book a day you have opened. Choose a run of dates and the days of the week; sessions that
-          already exist are left as they are.
+          {data.season} Nothing has to be opened by hand. Use this for anything outside that: a day out of season, or
+          sessions that are missing. Sessions that already exist are left as they are.
         </p>
         <form
           className="card grid gap-5 p-5"
@@ -231,11 +244,25 @@ export default function FlightsAdmin({ data }: { data: FlightsData }) {
         {upcoming.length === 0 ? (
           <p className="card mt-3 px-5 py-4 text-inkMuted">None yet. Until a session is open the public sales page offers vouchers and the office’s telephone number.</p>
         ) : (
-          <ul className="card mt-3 divide-y divide-skyLine overflow-hidden">
-            {upcoming.map((s) => (
-              <SessionRow key={s.id} s={s} small={small} pending={pending} run={run} />
-            ))}
-          </ul>
+          <>
+            <p className="mt-1 max-w-prose2 text-inkMuted">
+              {all
+                ? 'Every session from today.'
+                : 'The next few weeks of flying, and every later session that has somebody booked or has been closed or cancelled.'}
+            </p>
+            <ul className="card mt-3 divide-y divide-skyLine overflow-hidden">
+              {shown.map((s) => (
+                <SessionRow key={s.id} s={s} small={small} pending={pending} run={run} />
+              ))}
+            </ul>
+            {upcoming.length > shown.length || all ? (
+              <p className="mt-3">
+                <button type="button" onClick={() => setAll((a) => !a)} className="tap rounded-lg border border-navy/40 px-4 font-semibold text-navy hover:bg-sky50">
+                  {all ? 'Show only the ones that need looking at' : `Show all ${upcoming.length} sessions`}
+                </button>
+              </p>
+            ) : null}
+          </>
         )}
       </section>
 

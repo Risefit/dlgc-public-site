@@ -19,8 +19,8 @@ The site works in three stages. Each one is useful without the next.
 
 | Stage | What you do | What you get |
 |---|---|---|
-| 1. Look | Put the code on GitHub, import it into Vercel. No settings. | The whole public site to look round. Booking pages ask visitors to ring the office. |
-| 2. Bookings in preview | Create a Supabase project, run one SQL file, add three settings in Vercel. | The calendar, bookings, vouchers and the staff page all work. "Payment" is a stand-in that takes no money, and an orange strip says so. |
+| 1. Look | Put the code on GitHub, import it into Vercel. No settings. | The whole public site to look round. The calendar shows when the club flies, and asks visitors to ring the office to book. |
+| 2. Bookings in preview | Create a Supabase project, run one SQL file, add three settings in Vercel. | The calendar opens for the season by itself; bookings, vouchers, the course and membership forms and the staff page all work. "Payment" is a stand-in that takes no money, and an orange strip says so. |
 | 3. Real money | The treasurer opens a Stripe account and adds two settings in Vercel. | Real card, Apple Pay and Google Pay payments. The strip goes; search engines are let in. |
 
 ### Stage 1 — put it on Vercel
@@ -64,8 +64,10 @@ messages could not get through either.
    | `SUPABASE_SERVICE_ROLE_KEY` | the `service_role` / secret key. **Never share this one or put it anywhere else.** |
 
 6. Vercel → **Deployments** → the latest → **⋯ → Redeploy**.
-7. Go to `/office` on the site, sign in, and **open some flying sessions**. The public
-   calendar shows only the sessions you open there.
+7. Open the site's booking calendar. **The season is already there**: every day from
+   1 March to 31 October, a morning session from 8:30am and an afternoon session from
+   1:30pm, three places in each. Nobody has to open them. Go to `/office` and sign in to
+   see who books.
 
 ### Stage 3 — real payments
 
@@ -98,8 +100,11 @@ Card details never reach this site: the buyer pays on Stripe's own page.
 
 ## Day to day
 
-- **Staff page**: `/office` (also "Staff sign-in" at the foot of every page). Open
-  sessions, see who is booked and ring them, mark flights as flown, cancel a session for
+- **The season** (which months, which days, the two start times, how many places) is
+  `SEASON` and `SESSIONS` in `src/content/fly.ts`. The site opens those sessions by itself
+  and never undoes what staff change.
+- **Staff page**: `/office` (also "Staff sign-in" at the foot of every page). Close a
+  session or change how many it takes, open an extra one, see who is booked and ring them, mark flights as flown, cancel a session for
   weather (everybody in it can then choose another date, free), issue a voucher by hand
   for a telephone sale or an old voucher, and add or remove colleagues' sign-ins.
 - **Membership applications and course requests** arrive on the same page, under the

@@ -81,7 +81,17 @@ scripts/copy-public-files.mjs Copies photographs and PDFs in from the present we
 ## How the booking works
 
 - A **session** (`fly_slots`) is a morning or an afternoon on a day, with a number of
-  places. Staff open them on `/office`. Nothing can be booked on a day with none.
+  places. Nothing can be booked on a day with none.
+- **The season opens by itself.** `SEASON` in `src/content/fly.ts` is the club's standing
+  pattern (given November 2026): every day from 1 March to 31 October, a morning session
+  from 8:30am and an afternoon session from 1:30pm, three places in each. `ensureSeason`
+  in `src/lib/fly.ts` adds whatever sessions of the season are missing, at most once a
+  day, and **only ever adds**: a session staff have closed, cancelled or resized is left
+  as they set it. Staff use `/office` for exceptions, not to open the season. The times
+  are in `SESSIONS`, and `sessionLabel()` puts them wherever a session is named.
+- **Without the database nothing can be booked**, and the calendar says so. It still
+  shows the days the club flies and the two session times, with the office's number, but
+  no "places left": nobody is counting them yet (rule 1).
 - An **order** (`fly_orders`) is one purchase. A **voucher** (`fly_vouchers`) is one flight
   owed to one person: `held` while somebody pays (30 minutes), then `booked`, then `flown`;
   a gift is `unused` until its owner picks a date; `void` is finished with.
@@ -112,6 +122,8 @@ scripts/copy-public-files.mjs Copies photographs and PDFs in from the present we
   places, because the club has not set them; put them in when it has. **It never promises
   that anybody will go solo**: a pilot flies alone when the instructor says so, and the
   page says this in the club's own words. Do not turn "the aim" into a guarantee.
+- **Six people at most on each course**, either kind (`COURSE_PLACES`; the club's figure).
+  The site does not count them: the office does, from the requests it gets.
 - **Neither course is sold online.** Each page has a short form that sends a note to the
   office ("ask for a place", or "tell me when the dates are announced"). No place is kept
   and nothing is paid.
@@ -156,8 +168,7 @@ are all still refused.
   stricter is used.
 - Whether the refund terms in the club's PDF are still what it wants, and fair in law.
 - "Change your date online up to 2 days before" is a proposal, not club policy.
-- **Solo in Summer**: the dates, the final price and what it covers, how many places, any
-  age limits, and the CFI's agreement to the wording about going solo. And the terms of
+- **Solo in Summer**: the dates, the final price and what it covers, any age limits, and the CFI's agreement to the wording about going solo. And the terms of
   the half-price first year of membership.
 - The membership form: whether "Country" is a reduced fee or a membership type (the paper
   form lists it under reduced fees; the fee sheet lists it as a category), and what the

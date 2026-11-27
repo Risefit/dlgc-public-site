@@ -1,8 +1,8 @@
 import BookFlow from '@/components/fly/BookFlow';
 import { FlyBody, FlyHead } from '@/components/fly/parts';
 import { adminClient } from '@/lib/supabase/admin';
-import { availability, todayAtClub, type Availability } from '@/lib/fly';
-import { PRODUCTS, SESSIONS, club, eligibility, pounds } from '@/content/fly';
+import { availability, seasonDays, seasonNow, sessionLabel, todayAtClub, type Availability } from '@/lib/fly';
+import { PRODUCTS, SEASON, SESSIONS, club, eligibility, pounds } from '@/content/fly';
 import { courseFacts, courseWeeks } from '@/content/public-site';
 import { stripeReady, stripeTestKey } from '@/lib/stripe';
 
@@ -19,11 +19,25 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
   const { stopped, month } = await searchParams;
   const startMonth = typeof month === 'string' && /^20\d\d-(0[1-9]|1[0-2])$/.test(month) ? month : undefined;
   let openings: Availability[] = [];
+  // Until the site has its database nothing can be booked online. The
+  // calendar still shows the season, so a visitor can see when the club
+  // flies, with the office's number to book by; it shows no "places left",
+  // because nobody is counting them yet.
+  let offline = true;
   try {
     const admin = adminClient();
-    if (admin) openings = await availability(admin);
+    if (admin) {
+      openings = await availability(admin);
+      offline = false;
+    }
   } catch {
-    // Not set up yet: the form says how to book by telephone.
+    // The database is not set up yet: as above.
+  }
+  if (offline) {
+    const today = todayAtClub();
+    const { first, last } = seasonNow(today);
+    let n = 0;
+    openings = seasonDays(first > today ? first : today, last).flatMap((day) => SEASON.sessions.map((session) => ({ id: -++n, day, session, left: SEASON.places })));
   }
   const product = PRODUCTS[0];
   return (
@@ -47,7 +61,8 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
         <BookFlow
           mode="buy"
           openings={openings}
-          sessions={Object.fromEntries(Object.entries(SESSIONS).map(([id, s]) => [id, s.label]))}
+          sessions={Object.fromEntries(Object.keys(SESSIONS).map((id) => [id, sessionLabel(id)]))}
+          offline={offline}
           limits={eligibility}
           product={{ id: product.id, name: product.name, pricePence: product.pricePence, max: product.max }}
           test={!stripeReady() || stripeTestKey()}

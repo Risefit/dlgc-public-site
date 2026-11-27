@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { CHANGE_UNTIL_DAYS, HOLD_MINUTES, SESSIONS, VOUCHER_MONTHS, productById, type SessionId } from '@/content/fly';
+import { CHANGE_UNTIL_DAYS, HOLD_MINUTES, SEASON, SESSIONS, VOUCHER_MONTHS, productById, type SessionId } from '@/content/fly';
 
 /**
  * THE BOOKING ENGINE — sessions, seats, orders and vouchers.
@@ -79,7 +79,59 @@ export const isDay = (x: unknown): x is string => typeof x === 'string' && /^\d{
 /** "Saturday 4 April 2027" */
 export const longDay = (day: string) =>
   new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-export const sessionLabel = (s: string) => SESSIONS[s as SessionId]?.label ?? s;
+/** What a session is called, with when it starts: "Morning, from 8:30am". */
+export const sessionLabel = (s: string) => {
+  const known = SESSIONS[s as SessionId];
+  return known ? `${known.label}, from ${known.from}` : s;
+};
+
+/**
+ * THE DAYS OF THE SEASON between two dates (both included), from the club's
+ * standing pattern in src/content/fly.ts: the months it flies visitors and
+ * the days of the week.
+ */
+export function seasonDays(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let d = from; d <= to && out.length < 400; d = addDays(d, 1)) {
+    const month = Number(d.slice(5, 7));
+    if (month < SEASON.firstMonth || month > SEASON.lastMonth) continue;
+    if (!SEASON.weekdays.includes(new Date(`${d}T12:00:00Z`).getUTCDay())) continue;
+    out.push(d);
+  }
+  return out;
+}
+
+/** The season to offer now: this year's until it is over, then next year's. First and last day. */
+export function seasonNow(today = todayAtClub()): { first: string; last: string } {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const lastDayOf = (y: number) => `${y}-${pad(SEASON.lastMonth)}-${pad(new Date(Date.UTC(y, SEASON.lastMonth, 0)).getUTCDate())}`;
+  let year = Number(today.slice(0, 4));
+  if (today > lastDayOf(year)) year += 1;
+  return { first: `${year}-${pad(SEASON.firstMonth)}-01`, last: lastDayOf(year) };
+}
+
+let seasonMade = '';
+/**
+ * OPEN THE SEASON'S SESSIONS, if they are not there already. Every day of
+ * the season gets its morning and afternoon session with the standing number
+ * of places. It only ever ADDS what is missing: a session that exists is left
+ * exactly as it is, so one that staff have closed, cancelled or resized stays
+ * that way. Done once a day at most for each running copy of the site; it
+ * costs one request and is safe to repeat.
+ */
+export async function ensureSeason(admin: SupabaseClient) {
+  const today = todayAtClub();
+  const { first, last } = seasonNow(today);
+  const key = `${today}|${first}|${SEASON.places}`;
+  if (seasonMade === key) return;
+  const from = first > today ? first : addDays(today, 1);
+  const rows = seasonDays(from, last).flatMap((day) => SEASON.sessions.map((session) => ({ day, session, capacity: SEASON.places })));
+  if (rows.length > 0) {
+    const { error } = await admin.from('fly_slots').upsert(rows, { onConflict: 'day,session', ignoreDuplicates: true });
+    if (error) throw new Error(error.message);
+  }
+  seasonMade = key;
+}
 
 // Letters and digits that cannot be mistaken for one another when read out.
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -118,9 +170,10 @@ export type Availability = { id: number; day: string; session: SessionId; left: 
  * than look as if the day does not exist.
  */
 export async function availability(admin: SupabaseClient, until?: string): Promise<Availability[]> {
+  await ensureSeason(admin);
   await releaseExpiredHolds(admin);
   const from = addDays(todayAtClub(), 1);
-  let q = admin.from('fly_slots').select('id, day, session, capacity').eq('status', 'open').gte('day', from).order('day', { ascending: true }).limit(600);
+  let q = admin.from('fly_slots').select('id, day, session, capacity').eq('status', 'open').gte('day', from).order('day', { ascending: true }).limit(1000);
   if (until) q = q.lte('day', until);
   const { data: slots, error } = await q;
   if (error) throw new Error(error.message);

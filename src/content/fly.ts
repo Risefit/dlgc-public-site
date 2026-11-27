@@ -55,11 +55,37 @@ export const CHANGE_UNTIL_DAYS = 2;
 /** A seat is kept this long while somebody pays. Stripe's own pages allow no less than 30 minutes. */
 export const HOLD_MINUTES = 30;
 
+/**
+ * THE TWO SESSIONS A DAY, and when each starts (the club's times, given in
+ * November 2026). The time is shown wherever a session is named: on the
+ * calendar, the confirmation, the booking page and the emails.
+ */
 export const SESSIONS = {
-  morning: { label: 'Morning' },
-  afternoon: { label: 'Afternoon' },
+  morning: { label: 'Morning', from: '8:30am' },
+  afternoon: { label: 'Afternoon', from: '1:30pm' },
 } as const;
 export type SessionId = keyof typeof SESSIONS;
+
+/**
+ * THE SEASON. Flight experiences run from 1 March to 31 October, every day,
+ * a morning and an afternoon session, with this many places in each. The site
+ * opens these sessions by itself (src/lib/fly.ts, ensureSeason): nobody has
+ * to open them one by one. Staff can still close a session, change how many
+ * it takes or cancel it for the weather on the office page, and a session
+ * they have changed is never changed back.
+ *
+ * To change the season, change it here. `weekdays` are the days of the week
+ * that are open: 0 is Sunday, 1 Monday … 6 Saturday. Changing `places` alters
+ * only sessions that have not been made yet; ones already in the calendar are
+ * changed on the office page.
+ */
+export const SEASON = {
+  firstMonth: 3,
+  lastMonth: 10,
+  weekdays: [0, 1, 2, 3, 4, 5, 6],
+  sessions: ['morning', 'afternoon'] as SessionId[],
+  places: 3,
+};
 
 export const club = {
   name: 'Derbyshire & Lancashire Gliding Club',
@@ -145,7 +171,7 @@ export const faq = [
   },
   {
     q: 'When can I fly?',
-    a: 'Flight experiences run from March until October. The calendar shows every session with places left.',
+    a: `Flight experiences run from March until October, every day, weather allowing. There are two sessions a day: the morning session starts at ${SESSIONS.morning.from} and the afternoon session at ${SESSIONS.afternoon.from}. The calendar shows every session with places left.`,
   },
   {
     q: 'It is a present. Does the person have to choose a date now?',

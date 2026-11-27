@@ -186,6 +186,9 @@ export const COURSE_WEEKS: { start: string; days: number }[] = [
 ];
 
 /** What the calendar says about a course. The club's own facts, from the course page. */
+/** The most people on one course, either kind (the club's figure, November 2026). */
+export const COURSE_PLACES = 6;
+
 export const courseFacts = {
   price: '£995',
   includes: 'Includes your flying fees, five nights’ accommodation from Sunday and all main meals.',
@@ -698,7 +701,8 @@ export const PAGES: InfoPage[] = [
 /**
  * SOLO IN SUMMER is a new course, set out by the club's website editor in
  * November 2026: four weeks, about £2,000, two courses in the school summer
- * holidays, and half-price membership for the first year afterwards. THAT IS
+ * holidays, six people at most on each, and half-price membership for the
+ * first year afterwards. THAT IS
  * ALL THAT HAS BEEN DECIDED, so that is all the page promises. The dates, the
  * final price and what it covers are still to come: when the club has them,
  * put them in `soloInSummer` below and in the page's words. Until then the
@@ -717,6 +721,7 @@ export const soloInSummer = {
   /** '' until the club has fixed them */
   dates: '',
   after: 'Half-price club membership for your first year after you complete the course',
+  places: `${COURSE_PLACES === 6 ? 'Six' : COURSE_PLACES} people at most on each course`,
 };
 
 export const COURSE_PAGES: (InfoPage & { slug: CourseId; card: string })[] = [
@@ -737,6 +742,7 @@ export const COURSE_PAGES: (InfoPage & { slug: CourseId; card: string })[] = [
           ['Length', soloInSummer.length],
           ['When', `${soloInSummer.when}. Dates to be announced`],
           ['Price', `${soloInSummer.price}. The final price, and what it covers, will be published with the dates`],
+          ['Places', soloInSummer.places],
           ['Afterwards', soloInSummer.after],
         ],
       },
@@ -793,6 +799,7 @@ export const COURSE_PAGES: (InfoPage & { slug: CourseId; card: string })[] = [
           ['Price', '£995 per person'],
           ['Includes', 'Flying fees, five nights’ accommodation from Sunday, and all main meals'],
           ['Group', 'Three course members to their own dedicated instructor for the week'],
+          ['Places', 'Six people at most on each course'],
           ['Summer 2027', 'Weeks commencing 5th July, 19th July and 9th August'],
           ['To reserve', '£200 deposit per person, per course'],
         ],

@@ -105,7 +105,7 @@ export default async function RedeemPage({ searchParams }: { searchParams: Promi
             <BookFlow
               mode={moving ? 'move' : 'voucher'}
               openings={openings}
-              sessions={Object.fromEntries(Object.entries(SESSIONS).map(([id, s]) => [id, s.label]))}
+              sessions={Object.fromEntries(Object.keys(SESSIONS).map((id) => [id, sessionLabel(id)]))}
               limits={eligibility}
               product={{ id: product.id, name: product.name, pricePence: product.pricePence, max: 1 }}
               code={code}

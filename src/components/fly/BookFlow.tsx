@@ -58,6 +58,7 @@ export default function BookFlow({
   officeTel,
   courses = [],
   courseNote,
+  offline = false,
   today,
   startMonth,
 }: {
@@ -75,6 +76,8 @@ export default function BookFlow({
   test: boolean;
   termsUrl: string;
   officeTel: string;
+  /** true until the site has its database: the calendar shows when the club flies, and nothing can be booked online */
+  offline?: boolean;
   /** residential course weeks to mark on the calendar (buying only) */
   courses?: CourseWeek[];
   courseNote?: CourseNote;
@@ -153,6 +156,7 @@ export default function BookFlow({
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setProblem(null);
+    if (offline) return setProblem(`Online booking is not switched on yet. Please ring the office on ${officeTel} to book.`);
     if (!slot) return setProblem('Please choose a date and a session first.');
     startTransition(async () => {
       let r;
@@ -231,6 +235,22 @@ export default function BookFlow({
   return (
     <form onSubmit={submit} className="space-y-8" noValidate>
       {openings.length === 0 && noFlights}
+      {offline && (
+        <div className="card border-l-4 border-warn p-5" id="book-offline">
+          <h2 className="text-xl">Online booking is not switched on yet</h2>
+          <p className="mt-1 max-w-prose2 text-ink">
+            The calendar shows when we fly. To book a date now, ring the office on{' '}
+            <a href={`tel:${officeTel.replace(/\s/g, '')}`} className="link whitespace-nowrap font-semibold">
+              {officeTel}
+            </a>
+            , or{' '}
+            <a href="/gift" className="link">
+              buy a voucher
+            </a>{' '}
+            and choose the date later.
+          </p>
+        </div>
+      )}
       {/* ── 1. The date ─────────────────────────────────────────────────── */}
       <section aria-labelledby="date-h" className="card p-5 sm:p-6">
         <div id="date-h">{step(1, mode === 'move' ? 'Choose your new date' : 'Choose your date')}</div>
@@ -312,12 +332,12 @@ export default function BookFlow({
                 type="button"
                 disabled={room === 0 && !course}
                 aria-pressed={on}
-                aria-label={`${longDay(d)}: ${room === 0 ? 'full' : `${room} ${room === 1 ? 'place' : 'places'} left`}${course ? '; residential course week' : ''}`}
+                aria-label={`${longDay(d)}: ${offline ? 'flights run' : room === 0 ? 'full' : `${room} ${room === 1 ? 'place' : 'places'} left`}${course ? '; residential course week' : ''}`}
                 onClick={() => {
                   setDay(d);
                   setSlot(null);
                   const only = here.filter((o) => o.left > 0);
-                  if (only.length === 1) pickSlot(only[0]);
+                  if (only.length === 1 && !offline) pickSlot(only[0]);
                 }}
                 className={`relative grid aspect-square min-h-[44px] place-items-center rounded-lg border-2 font-semibold transition-colors ${
                   on
@@ -334,7 +354,7 @@ export default function BookFlow({
           })}
         </div>
         <p className="mt-3 text-sm text-inkMuted">
-          Days in green have flights with places. Days struck through are full.
+          {offline ? 'Days in green are days we fly visitors.' : 'Days in green have flights with places. Days struck through are full.'}
           {courses.length > 0 && (
             <>
               {' '}
@@ -377,7 +397,7 @@ export default function BookFlow({
         {!day && (
           <p className="rounded-card bg-sunken px-4 py-4 text-ink">
             {openings.length > 0 ? 'Pick a green day to see the morning and afternoon sessions.' : 'Pick a marked day to see what is on.'}
-            {firstWithRoom && (
+            {firstWithRoom && !offline && (
               <>
                 {' '}
                 The next with places is{' '}
@@ -408,7 +428,7 @@ export default function BookFlow({
                 <button
                   key={o.id}
                   type="button"
-                  disabled={o.left === 0 || o.id === current}
+                  disabled={offline || o.left === 0 || o.id === current}
                   aria-pressed={slot === o.id}
                   onClick={() => pickSlot(o)}
                   className={`tap w-full justify-between gap-3 rounded-card border-2 px-4 py-3 text-left transition-colors disabled:opacity-55 ${
@@ -417,12 +437,12 @@ export default function BookFlow({
                 >
                   <span className="text-lg font-semibold">{sessions[o.session] ?? o.session}</span>
                   <span className="text-sm">
-                    {o.id === current ? 'Your booking now' : o.left === 0 ? 'Full' : `${o.left} ${o.left === 1 ? 'place' : 'places'} left`}
+                    {offline ? 'Ring the office to book' : o.id === current ? 'Your booking now' : o.left === 0 ? 'Full' : `${o.left} ${o.left === 1 ? 'place' : 'places'} left`}
                   </span>
                 </button>
               ))}
             </div>
-            <p className="mt-3 text-sm text-inkMuted">We confirm your arrival time by email once you are booked.</p>
+            <p className="mt-3 text-sm text-inkMuted">The time is when the session starts.</p>
             </>
             )}
             {courseOn(day) && (
@@ -461,7 +481,7 @@ export default function BookFlow({
       </section>
 
       {/* ── 2. Who is flying ────────────────────────────────────────────── */}
-      {mode !== 'move' && (
+      {mode !== 'move' && !offline && (
         <section aria-labelledby="who-h" className="card p-5 sm:p-6">
           <div id="who-h">{step(2, 'Who is flying')}</div>
           {mode === 'buy' && product.max > 1 && (
@@ -534,7 +554,7 @@ export default function BookFlow({
       )}
 
       {/* ── 3. Where to send the confirmation ───────────────────────────── */}
-      {mode !== 'move' && (
+      {mode !== 'move' && !offline && (
         <section aria-labelledby="you-h" className="card p-5 sm:p-6">
           <div id="you-h">{step(3, 'Your details')}</div>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -574,7 +594,7 @@ export default function BookFlow({
       )}
 
       {/* ── Pay, or confirm ─────────────────────────────────────────────── */}
-      <section aria-label="Summary" className="card-panel p-5 sm:p-6">
+      <section aria-label="Summary" hidden={offline} className="card-panel p-5 sm:p-6">
         <div id="book-problem" aria-live="assertive">
           {problem && (
             <p role="alert" className="mb-4 rounded-card border-l-4 border-bad bg-badTint px-4 py-3 text-bad">

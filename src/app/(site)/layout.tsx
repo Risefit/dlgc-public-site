@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
@@ -35,12 +36,6 @@ export function generateMetadata(): Metadata {
   };
 }
 
-const Glider = () => (
-  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <path d="M2 14l20-7-9 9-3-2-2 4-1-3-5-1z" fill="currentColor" />
-  </svg>
-);
-
 export default function FlyLayout({ children }: { children: ReactNode }) {
   const test = !live();
   return (
@@ -56,9 +51,9 @@ export default function FlyLayout({ children }: { children: ReactNode }) {
       <header className="sticky top-0 z-40 bg-deep text-white shadow-card no-print">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3">
           <Link href="/" className="tap min-w-0 gap-2.5 font-semibold">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/15 text-windsock">
-              <Glider />
-            </span>
+            {/* The club's own crest. On a white disc because it is drawn in navy:
+                reversed out of the dark bar its lettering would be lost. */}
+            <Image src="/dlgc-logo.png" alt="" width={56} height={56} priority className="h-12 w-12 shrink-0 rounded-full bg-white object-cover ring-1 ring-white/30 lg:h-14 lg:w-14" />
             <span className="min-w-0 leading-tight">
               <span className="block truncate sm:hidden">
                 <abbr title="Derbyshire and Lancashire Gliding Club" className="no-underline">

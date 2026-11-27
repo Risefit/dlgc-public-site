@@ -4,8 +4,8 @@ import { redirect } from 'next/navigation';
 import { isStaff, requireStaff, refusal } from '@/lib/staff';
 import { createClient } from '@/lib/supabase/server';
 import { logSupabaseProblem } from '@/lib/supabase/admin';
-import { addDays, isDay, isVoucherCode, newVoucherCode, releaseExpiredHolds, tidyCode, todayAtClub, validUntil, type Voucher } from '@/lib/fly';
-import { PRODUCTS } from '@/content/fly';
+import { addDays, ensureSeason, isDay, isVoucherCode, newVoucherCode, releaseExpiredHolds, tidyCode, todayAtClub, validUntil, type Voucher } from '@/lib/fly';
+import { PRODUCTS, SEASON, SESSIONS } from '@/content/fly';
 import { sendCancelledEmail } from '@/lib/fly-orders';
 import { mailReady } from '@/lib/mail';
 import { stripeReady, stripeTestKey } from '@/lib/stripe';
@@ -35,6 +35,8 @@ export type FlightsData = {
   tests: number;
   payments: 'none' | 'test' | 'live';
   mail: boolean;
+  /** the standing season, in a sentence, for the page to explain what opens by itself */
+  season: string;
 };
 export type Outcome = { ok: true; message: string; codes?: string[]; ring?: { name: string; phone: string | null; email: string | null }[] } | { ok: false; message: string };
 
@@ -51,10 +53,14 @@ export async function loadFlights(): Promise<FlightsData | { ok: false; message:
   const { admin } = ctx;
   const today = todayAtClub();
   const payments = !stripeReady() ? 'none' : stripeTestKey() ? 'test' : 'live';
-  const empty: FlightsData = { ready: false, today, sessions: [], waiting: 0, recent: { orders: 0, pence: 0 }, tests: 0, payments, mail: mailReady() };
+  const month = (m: number) => new Date(Date.UTC(2001, m - 1, 1)).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' });
+  const season = `${SEASON.weekdays.length === 7 ? 'Every day' : 'On its flying days'} from ${month(SEASON.firstMonth)} to ${month(SEASON.lastMonth)} the site opens ${SEASON.sessions.map((s) => `${/^[aeiou]/i.test(SESSIONS[s].label) ? 'an' : 'a'} ${SESSIONS[s].label.toLowerCase()} session from ${SESSIONS[s].from}`).join(' and ')}, with ${SEASON.places} places in each, by itself.`;
+  const empty: FlightsData = { ready: false, today, sessions: [], waiting: 0, recent: { orders: 0, pence: 0 }, tests: 0, payments, mail: mailReady(), season };
   try {
+    // The season's sessions open by themselves; make sure they are there to see.
+    await ensureSeason(admin).catch(() => undefined);
     await releaseExpiredHolds(admin);
-    const { data: slots, error } = await admin.from('fly_slots').select('id, day, session, capacity, status').gte('day', addDays(today, -1)).order('day', { ascending: true }).limit(800);
+    const { data: slots, error } = await admin.from('fly_slots').select('id, day, session, capacity, status').gte('day', addDays(today, -1)).order('day', { ascending: true }).limit(1200);
     if (error) return empty;
     const ids = (slots ?? []).map((s) => s.id as number);
     const { data: vs } = ids.length
