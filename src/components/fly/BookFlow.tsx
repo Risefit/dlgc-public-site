@@ -16,6 +16,11 @@ import { bookVoucher, startDatedOrder } from '@/app/(site)/actions';
  * there is no address, no account and no password. The mobile number is
  * optional and says why it is asked for.
  *
+ * THE CALENDAR ALSO MARKS THE RESIDENTIAL COURSE WEEKS (a small "C" on each
+ * day of a course). They are shown so a visitor sees the whole of what the
+ * club offers on one calendar; a course is reserved by telephone or email,
+ * as the club asks, so pressing one says how, and books nothing.
+ *
  * "3 places left" is the real number, handed down by the server. The server
  * decides again when the button is pressed: if the last place went while
  * somebody was typing, they are told and nothing is charged.
@@ -25,6 +30,10 @@ import { bookVoucher, startDatedOrder } from '@/app/(site)/actions';
  */
 
 export type Opening = { id: number; day: string; session: string; left: number };
+/** A residential course: its first and last day, and what to call it. */
+export type CourseWeek = { start: string; end: string; label: string };
+/** What the calendar says about a course when one of its days is pressed. All of it is the club's own wording. */
+export type CourseNote = { price: string; includes: string; deposit: string; tel: string; email: string; href: string };
 type Limit = { id: string; label: string; hint: string };
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -47,6 +56,10 @@ export default function BookFlow({
   test,
   termsUrl,
   officeTel,
+  courses = [],
+  courseNote,
+  today,
+  startMonth,
 }: {
   mode: 'buy' | 'voucher' | 'move';
   openings: Opening[];
@@ -62,10 +75,36 @@ export default function BookFlow({
   test: boolean;
   termsUrl: string;
   officeTel: string;
+  /** residential course weeks to mark on the calendar (buying only) */
+  courses?: CourseWeek[];
+  courseNote?: CourseNote;
+  /** today at the club, YYYY-MM-DD: the calendar starts at this month */
+  today?: string;
+  /** a month to open on, YYYY-MM (from a link such as "see the course weeks") */
+  startMonth?: string;
 }) {
-  const months = useMemo(() => [...new Set(openings.map((o) => monthOf(o.day)))], [openings]);
+  // Every month from this one to the last with anything in it, so the arrows
+  // walk through a real calendar and nothing is skipped.
+  const months = useMemo(() => {
+    const have = [...openings.map((o) => monthOf(o.day)), ...courses.flatMap((c) => [monthOf(c.start), monthOf(c.end)])].sort();
+    if (have.length === 0) return [];
+    const first = today && monthOf(today) < have[0] ? monthOf(today) : have[0];
+    const out: string[] = [];
+    let [y, m] = first.split('-').map(Number);
+    for (let i = 0; i < 24; i++) {
+      const k = `${y}-${pad(m)}`;
+      out.push(k);
+      if (k >= have[have.length - 1]) break;
+      m += 1;
+      if (m > 12) {
+        m = 1;
+        y += 1;
+      }
+    }
+    return out;
+  }, [openings, courses, today]);
   const firstWithRoom = openings.find((o) => o.left > 0);
-  const [month, setMonth] = useState(firstWithRoom ? monthOf(firstWithRoom.day) : months[0] ?? '');
+  const [month, setMonth] = useState(startMonth && months.includes(startMonth) ? startMonth : firstWithRoom ? monthOf(firstWithRoom.day) : months[0] ?? '');
   const [day, setDay] = useState<string | null>(null);
   const [slot, setSlot] = useState<number | null>(null);
   const [quantity, setQuantity] = useState(1);
@@ -84,6 +123,8 @@ export default function BookFlow({
     for (const o of openings) m.set(o.day, [...(m.get(o.day) ?? []), o]);
     return m;
   }, [openings]);
+  const courseOn = (d: string) => courses.find((c) => d >= c.start && d <= c.end) ?? null;
+  const upcomingCourses = courses.filter((c) => !today || c.end >= today);
   const chosen = openings.find((o) => o.id === slot) ?? null;
   const most = Math.max(1, Math.min(product.max, chosen?.left ?? product.max));
   const pounds = (p: number) => (p % 100 === 0 ? `£${p / 100}` : `£${(p / 100).toFixed(2)}`);
@@ -133,7 +174,7 @@ export default function BookFlow({
     });
   }
 
-  if (openings.length === 0) {
+  if (openings.length === 0 && (mode !== 'buy' || courses.length === 0)) {
     return (
       <div className="card border-l-4 border-warn p-6">
         <h2 className="text-2xl">No dates are open online just now</h2>
@@ -169,8 +210,27 @@ export default function BookFlow({
     </h2>
   );
 
+  const noFlights = (
+    <div className="card border-l-4 border-warn p-5">
+      <h2 className="text-xl">No flight dates are open online just now</h2>
+      <p className="mt-1 max-w-prose2 text-ink">
+        Flight experiences run from March until October, and new sessions are added through the season. To book by
+        telephone, ring the office on{' '}
+        <a href={`tel:${officeTel.replace(/\s/g, '')}`} className="link whitespace-nowrap font-semibold">
+          {officeTel}
+        </a>
+        , or{' '}
+        <a href="/gift" className="link">
+          buy a voucher now
+        </a>{' '}
+        and choose the date later.
+      </p>
+    </div>
+  );
+
   return (
     <form onSubmit={submit} className="space-y-8" noValidate>
+      {openings.length === 0 && noFlights}
       {/* ── 1. The date ─────────────────────────────────────────────────── */}
       <section aria-labelledby="date-h" className="card p-5 sm:p-6">
         <div id="date-h">{step(1, mode === 'move' ? 'Choose your new date' : 'Choose your date')}</div>
@@ -210,28 +270,56 @@ export default function BookFlow({
             const here = byDay.get(d) ?? [];
             const room = here.reduce((n, o) => n + o.left, 0);
             const n = Number(d.slice(8));
+            const course = courseOn(d);
+            const mark = course && (
+              <span aria-hidden="true" className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-sky text-[0.625rem] font-bold leading-none text-white ring-2 ring-white">
+                C
+              </span>
+            );
+            const on = day === d;
             if (here.length === 0) {
+              if (!course) {
+                return (
+                  <span key={d} className="grid aspect-square place-items-center rounded-lg text-slate2/60">
+                    {n}
+                  </span>
+                );
+              }
+              // A course day with no flights: pressing it says how a course is reserved.
               return (
-                <span key={d} className="grid aspect-square place-items-center rounded-lg text-slate2/60">
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={`${longDay(d)}: residential course week`}
+                  onClick={() => {
+                    setDay(d);
+                    setSlot(null);
+                    setProblem(null);
+                  }}
+                  className={`relative grid aspect-square min-h-[44px] place-items-center rounded-lg border-2 font-semibold transition-colors ${
+                    on ? 'border-navy bg-navy text-white' : 'border-sky/50 bg-skyTint text-navy hover:border-sky'
+                  }`}
+                >
                   {n}
-                </span>
+                  {mark}
+                </button>
               );
             }
-            const on = day === d;
             return (
               <button
                 key={d}
                 type="button"
-                disabled={room === 0}
+                disabled={room === 0 && !course}
                 aria-pressed={on}
-                aria-label={`${longDay(d)}: ${room === 0 ? 'full' : `${room} ${room === 1 ? 'place' : 'places'} left`}`}
+                aria-label={`${longDay(d)}: ${room === 0 ? 'full' : `${room} ${room === 1 ? 'place' : 'places'} left`}${course ? '; residential course week' : ''}`}
                 onClick={() => {
                   setDay(d);
                   setSlot(null);
                   const only = here.filter((o) => o.left > 0);
                   if (only.length === 1) pickSlot(only[0]);
                 }}
-                className={`grid aspect-square min-h-[44px] place-items-center rounded-lg border-2 font-semibold transition-colors ${
+                className={`relative grid aspect-square min-h-[44px] place-items-center rounded-lg border-2 font-semibold transition-colors ${
                   on
                     ? 'border-navy bg-navy text-white'
                     : room === 0
@@ -240,24 +328,62 @@ export default function BookFlow({
                 }`}
               >
                 {n}
+                {mark}
               </button>
             );
           })}
         </div>
-        <p className="mt-3 text-sm text-inkMuted">Days in green have places. Days struck through are full.</p>
+        <p className="mt-3 text-sm text-inkMuted">
+          Days in green have flights with places. Days struck through are full.
+          {courses.length > 0 && (
+            <>
+              {' '}
+              Days marked{' '}
+              <span aria-hidden="true" className="inline-grid h-4 w-4 place-items-center rounded-full bg-sky align-[-0.1em] text-[0.625rem] font-bold leading-none text-white">
+                C
+              </span>
+              <span className="sr-only">with a C</span> are a residential course week.
+            </>
+          )}
+        </p>
+        {upcomingCourses.length > 0 && (
+          <div className="mt-3">
+            <p className="text-sm font-semibold text-navy" id="course-jump">
+              Residential course weeks
+            </p>
+            <ul className="mt-1.5 flex flex-wrap gap-2" aria-labelledby="course-jump">
+              {upcomingCourses.map((c) => (
+                <li key={c.start}>
+                  <button
+                    type="button"
+                    className="tap rounded-full border-2 border-sky/50 bg-skyTint px-3.5 text-sm font-semibold text-navy hover:border-sky"
+                    onClick={() => {
+                      setMonth(monthOf(c.start));
+                      setDay(c.start);
+                      setSlot(null);
+                      setProblem(null);
+                    }}
+                  >
+                    {c.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         </div>
 
         <div aria-live="polite">
         {!day && (
           <p className="rounded-card bg-sunken px-4 py-4 text-ink">
-            Pick a green day to see the morning and afternoon sessions.
+            {openings.length > 0 ? 'Pick a green day to see the morning and afternoon sessions.' : 'Pick a marked day to see what is on.'}
             {firstWithRoom && (
               <>
                 {' '}
                 The next with places is{' '}
                 <button
                   type="button"
-                  className="link font-semibold"
+                  className="tap link font-semibold"
                   onClick={() => {
                     setMonth(monthOf(firstWithRoom.day));
                     setDay(firstWithRoom.day);
@@ -275,6 +401,8 @@ export default function BookFlow({
         {day && (
           <div>
             <p className="text-lg font-semibold text-navy">{longDay(day)}</p>
+            {(byDay.get(day) ?? []).length > 0 && (
+            <>
             <div role="group" aria-label="Session" className="mt-3 grid gap-3">
               {(byDay.get(day) ?? []).map((o) => (
                 <button
@@ -295,6 +423,37 @@ export default function BookFlow({
               ))}
             </div>
             <p className="mt-3 text-sm text-inkMuted">We confirm your arrival time by email once you are booked.</p>
+            </>
+            )}
+            {courseOn(day) && (
+              <div className="mt-4 rounded-card border-2 border-sky/50 bg-skyTint p-4" data-course={courseOn(day)!.start}>
+                <p className="text-sm font-semibold uppercase tracking-[0.12em] text-slate2">Residential course</p>
+                <p className="mt-1 text-lg font-semibold text-navy">{courseOn(day)!.label}</p>
+                {courseNote && (
+                  <>
+                    <p className="mt-1 text-ink">
+                      {courseNote.price} per person. {courseNote.includes}
+                    </p>
+                    <p className="mt-2 text-ink">
+                      Courses are reserved with the office, not online: {courseNote.deposit}. Ring{' '}
+                      <a href={`tel:${courseNote.tel.replace(/\s/g, '')}`} className="link whitespace-nowrap font-semibold">
+                        {courseNote.tel}
+                      </a>{' '}
+                      or email{' '}
+                      <a href={`mailto:${courseNote.email}?subject=${encodeURIComponent(`Residential course, ${courseOn(day)!.label}`)}`} className="link break-all">
+                        {courseNote.email}
+                      </a>
+                      .
+                    </p>
+                    <p className="mt-3">
+                      <a href={courseNote.href} className="tap link font-semibold">
+                        About the residential courses
+                      </a>
+                    </p>
+                  </>
+                )}
+              </div>
+            )}
           </div>
         )}
         </div>

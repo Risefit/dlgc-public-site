@@ -44,7 +44,8 @@ export type Doc = { label: string; file: string; note?: string };
 
 export type Block =
   | { t: 'p'; text: string }
-  | { t: 'h'; text: string }
+  | { t: 'h'; text: string; id?: string }
+  | { t: 'courseWeeks' }
   | { t: 'list'; items: string[] }
   | { t: 'facts'; items: [string, string][] }
   | { t: 'photo'; photo: Photo }
@@ -149,7 +150,7 @@ export const welcome = {
   offers: [
     { href: '/the-flight', title: 'Gliding experiences', text: 'Glider Flight Experiences include pre-flight briefings, one launch with an instructor and flying for around 10 minutes.' },
     { href: '/membership', title: 'Join the club', text: 'Become a member to access all the facilities of our club: learn to glide, fly your own glider, and join in the social side of club life.' },
-    { href: '/courses', title: 'Gliding courses', text: 'Our week-long residential courses include flights and simulator time, with the aim of progressing towards pilots going solo.' },
+    { href: '/learn-to-glide#courses', title: 'Gliding courses', text: 'Our week-long residential courses include flights and simulator time, with the aim of progressing towards pilots going solo.' },
   ],
   featuresTitle: 'A great location, year-round flying and a supportive, friendly environment',
   features: [
@@ -164,6 +165,43 @@ export const welcome = {
   historyText:
     'Glider pilots have been flying from Camphill since 1936. In that time, some remarkable flights have taken place, showing just what can be achieved in a glider.',
 };
+
+/* ── Residential courses: the weeks, for the calendar ───────────────────── */
+
+/**
+ * THE RESIDENTIAL COURSE WEEKS. The club's own dates ("weeks commencing").
+ * Each is `days` long from its first day: five days, Monday to Friday. They
+ * are marked on the booking calendar and listed on the Learn to glide page.
+ * TO CHANGE THEM, change this list, and the dates in the words of the
+ * `learn-to-glide` page further down, which say the same thing.
+ */
+export const COURSE_WEEKS: { start: string; days: number }[] = [
+  { start: '2027-07-05', days: 5 },
+  { start: '2027-07-19', days: 5 },
+  { start: '2027-08-09', days: 5 },
+];
+
+/** What the calendar says about a course. The club's own facts, from the course page. */
+export const courseFacts = {
+  price: '£995',
+  includes: 'Includes your flying fees, five nights’ accommodation from Sunday and all main meals.',
+  deposit: 'a £200 deposit per person, per course, reserves your place',
+  tel: '01298 871207',
+  email: 'dlgc@glidingclub.org.uk',
+  href: '/learn-to-glide#courses',
+};
+
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+/** Each course week with its last day and a name: "Mon 5 to Fri 9 July 2027". */
+export function courseWeeks(): { start: string; end: string; label: string }[] {
+  return COURSE_WEEKS.map((w) => {
+    const first = new Date(`${w.start}T12:00:00Z`);
+    const last = new Date(first.getTime() + (w.days - 1) * 86_400_000);
+    const day = (d: Date, withMonth: boolean) => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', ...(withMonth ? { month: 'long' } : {}), timeZone: 'UTC' });
+    const sameMonth = first.getUTCMonth() === last.getUTCMonth();
+    return { start: w.start, end: iso(last), label: `${day(first, !sameMonth)} to ${day(last, true)} ${last.getUTCFullYear()}` };
+  });
+}
 
 /* ── The questions people ask about gliding ─────────────────────────────── */
 
@@ -389,25 +427,71 @@ export const PAGES: InfoPage[] = [
   },
 
   {
-    slug: 'glide-with-us',
-    menu: 'Glide with us',
-    title: 'Glide with us',
-    eyebrow: 'Our offer',
-    lead: 'A single flight, a week’s course or a lifetime’s hobby. Three ways to fly from Camphill, and the questions people ask before they start.',
-    description: 'The ways to fly at the Derbyshire & Lancashire Gliding Club: a flight experience, membership, residential courses, and answers to common questions about learning to glide.',
+    // The present website's "Our offer" page (the ways to fly, and the twenty
+    // questions) and its "Residential courses" page, as one page: everything
+    // either said is here. /glide-with-us and /courses still work and land
+    // here (next.config.mjs).
+    slug: 'learn-to-glide',
+    menu: 'Learn to glide, and courses',
+    title: 'Learn to glide',
+    eyebrow: 'Glide with us',
+    lead: 'A single flight, a week’s course or a lifetime’s hobby. The ways to start, the five-day residential courses, and the questions people ask.',
+    description: 'Learning to glide at Camphill in the Peak District: the ways to start, five-day residential courses at £995 with summer 2027 dates, and answers to common questions.',
     hero: P.yellowOnTheWire,
-    next: 'flight',
+    next: 'course',
     blocks: [
+      { t: 'h', text: 'Ways to start' },
       {
         t: 'pages',
         items: [
           { href: '/the-flight', title: 'Glider experiences', text: 'Glider Flight Experiences start with a pre-flight briefing, one winch launch and flying for around 10 minutes.' },
           { href: '/membership', title: 'Join our club', text: 'Become a member to access all the facilities of our club: learn to glide, fly your own glider, and take part in social activities.' },
-          { href: '/courses', title: 'Residential courses', text: 'Our week-long residential courses include flights and simulator time, with the aim of progressing towards pilots going solo.' },
+          { href: '/learn-to-glide#courses', title: 'Residential courses', text: 'Our week-long residential courses include flights and simulator time, with the aim of progressing towards pilots going solo.' },
           { href: '/fleet', title: 'Our fleet', text: 'Learn more about the aircraft that the Derbyshire & Lancashire Gliding Club operates.' },
         ],
       },
-      { t: 'h', text: 'Frequently asked questions' },
+      { t: 'h', text: 'Residential courses', id: 'courses' },
+      { t: 'p', text: 'Our immersive five-day residential courses cost £995, which includes your flying fees, five nights’ accommodation from Sunday and all main meals.' },
+      {
+        t: 'facts',
+        items: [
+          ['Price', '£995 per person'],
+          ['Includes', 'Flying fees, five nights’ accommodation from Sunday, and all main meals'],
+          ['Group', 'Three course members to their own dedicated instructor for the week'],
+          ['Summer 2027', 'Weeks commencing 5th July, 19th July and 9th August'],
+          ['To reserve', '£200 deposit per person, per course'],
+        ],
+      },
+      { t: 'p', text: 'You will become a temporary member of the club for the duration of your stay and three months afterwards, which enables you to use all of our facilities accordingly.' },
+      { t: 'p', text: 'With a ratio of three course members to their own dedicated instructor for the week, the team of four work together to become self-sufficient on the airfield, supporting and encouraging each other completing various tasks including manoeuvring and retrieving gliders on the airfield, whilst also reinforcing the theory learned in the classroom.' },
+      { t: 'photos', photos: [P.twoInThePuchacz, P.alongTheWing] },
+      { t: 'p', text: 'Our residential courses are led by highly experienced, qualified gliding instructors and include all flying and instruction in our dual-control gliders and the chance to experience time on our three-screen flight simulator; the overall aim of our courses is to give your new gliding hobby a real head start.' },
+      { t: 'h', text: 'Who the courses are for' },
+      { t: 'p', text: 'The courses are aimed at those who are typically going to be gliding or flying enthusiasts who may have flown a little or not at all and who are interested in learning to fly.' },
+      { t: 'p', text: 'The courses are also suitable for those who want to come to the Peak District to learn a wide variety of skills, to become better, safer, and well-rounded pilots.' },
+      { t: 'h', text: 'Flying, and the weather' },
+      { t: 'p', text: 'Our aim is to provide you with as much instruction and flying time as is reasonably safe and practical within our normal flying operations.' },
+      { t: 'p', text: 'However, gliding is very weather dependent, and our airfield is 1,350 ft above sea level, so we cannot give any commitment on the amount of time you’ll be offered. If adverse weather conditions prevent flying, then detailed ground briefings will be given along with the use of our flight simulator to continue flight instruction.' },
+      { t: 'photos', photos: [P.headOn, P.overTheValley, P.puchaczParked] },
+      { t: 'h', text: 'Summer 2027 dates, and how to book', id: 'course-dates' },
+      { t: 'courseWeeks' },
+      { t: 'p', text: 'In summer 2027 we will be running courses on the weeks commencing 5th July, 19th July and 9th August.' },
+      { t: 'p', text: 'To reserve your place please pay the £200 deposit (per person, per course). Please contact the office on [01298 871207](tel:01298871207) or email [dlgc@glidingclub.org.uk](mailto:dlgc@glidingclub.org.uk).' },
+      { t: 'h', text: 'Before you book' },
+      { t: 'p', text: 'Before you book on to one of our residential courses it is important that you satisfy the following criteria:' },
+      {
+        t: 'facts',
+        items: [
+          ['Height', 'Between 1.52 m and 1.88 m (5′ and 6′1″)'],
+          ['Weight', 'Maximum 95 kg / 210 lbs / 15 stone'],
+          ['Agility', 'Able to get in and out of a bath unaided'],
+          ['General health', 'You should be physically fit and well. The nature of our airfield may limit access for the less physically able.'],
+          ['Overall health', 'You will be asked to declare your fitness to fly a glider, free from certain physical or mental conditions that might specifically impact on your ability to fly in a glider and that might put your own or another’s safety at risk.'],
+        ],
+      },
+      { t: 'p', text: 'Please contact us to discuss your requirements (dietary or otherwise) and we’ll do our best to accommodate you.' },
+      { t: 'p', text: 'Terms and conditions apply.' },
+      { t: 'h', text: 'Frequently asked questions', id: 'questions' },
       { t: 'faq', items: glidingFaq },
     ],
   },
@@ -449,7 +533,7 @@ export const PAGES: InfoPage[] = [
         t: 'pages',
         items: [
           { href: '/junior-gliding', title: 'Junior gliding', text: 'Under 26? Discounted membership, launches and soaring, and free launches earned through the Junior Credit Scheme.' },
-          { href: '/glide-with-us', title: 'Questions about learning to fly', text: 'What it costs, how long it takes, how old you need to be, and what members do at the club.' },
+          { href: '/learn-to-glide#questions', title: 'Questions about learning to fly', text: 'What it costs, how long it takes, how old you need to be, and what members do at the club.' },
         ],
       },
     ],
@@ -489,57 +573,6 @@ export const PAGES: InfoPage[] = [
           { text: 'Gliding has changed my life for the better! From having my first flights to flying solo at 17, it has given me the confidence and skills to go and pursue my dreams. The club has become a second family to me!', who: 'Emily, under-21 member' },
         ],
       },
-    ],
-  },
-
-  {
-    slug: 'courses',
-    menu: 'Residential courses',
-    title: 'Residential courses',
-    eyebrow: 'Five days at Camphill',
-    lead: 'Our immersive five-day residential courses cost £995, which includes your flying fees, five nights’ accommodation from Sunday and all main meals.',
-    description: 'Five-day residential gliding courses in the Peak District: £995 including flying, five nights’ accommodation and main meals. Summer 2027 dates.',
-    hero: P.bigSky,
-    next: 'course',
-    blocks: [
-      {
-        t: 'facts',
-        items: [
-          ['Price', '£995 per person'],
-          ['Includes', 'Flying fees, five nights’ accommodation from Sunday, and all main meals'],
-          ['Group', 'Three course members to their own dedicated instructor for the week'],
-          ['Summer 2027', 'Weeks commencing 5th July, 19th July and 9th August'],
-          ['To reserve', '£200 deposit per person, per course'],
-        ],
-      },
-      { t: 'p', text: 'You will become a temporary member of the club for the duration of your stay and three months afterwards, which enables you to use all of our facilities accordingly.' },
-      { t: 'p', text: 'With a ratio of three course members to their own dedicated instructor for the week, the team of four work together to become self-sufficient on the airfield, supporting and encouraging each other completing various tasks including manoeuvring and retrieving gliders on the airfield, whilst also reinforcing the theory learned in the classroom.' },
-      { t: 'photos', photos: [P.twoInThePuchacz, P.alongTheWing] },
-      { t: 'p', text: 'Our residential courses are led by highly experienced, qualified gliding instructors and include all flying and instruction in our dual-control gliders and the chance to experience time on our three-screen flight simulator; the overall aim of our courses is to give your new gliding hobby a real head start.' },
-      { t: 'h', text: 'Who the courses are for' },
-      { t: 'p', text: 'The courses are aimed at those who are typically going to be gliding or flying enthusiasts who may have flown a little or not at all and who are interested in learning to fly.' },
-      { t: 'p', text: 'The courses are also suitable for those who want to come to the Peak District to learn a wide variety of skills, to become better, safer, and well-rounded pilots.' },
-      { t: 'h', text: 'Flying, and the weather' },
-      { t: 'p', text: 'Our aim is to provide you with as much instruction and flying time as is reasonably safe and practical within our normal flying operations.' },
-      { t: 'p', text: 'However, gliding is very weather dependent, and our airfield is 1,350 ft above sea level, so we cannot give any commitment on the amount of time you’ll be offered. If adverse weather conditions prevent flying, then detailed ground briefings will be given along with the use of our flight simulator to continue flight instruction.' },
-      { t: 'photos', photos: [P.headOn, P.overTheValley, P.puchaczParked] },
-      { t: 'h', text: 'Summer 2027 dates, and how to book' },
-      { t: 'p', text: 'In summer 2027 we will be running courses on the weeks commencing 5th July, 19th July and 9th August.' },
-      { t: 'p', text: 'To reserve your place please pay the £200 deposit (per person, per course). Please contact the office on [01298 871207](tel:01298871207) or email [dlgc@glidingclub.org.uk](mailto:dlgc@glidingclub.org.uk).' },
-      { t: 'h', text: 'Before you book' },
-      { t: 'p', text: 'Before you book on to one of our residential courses it is important that you satisfy the following criteria:' },
-      {
-        t: 'facts',
-        items: [
-          ['Height', 'Between 1.52 m and 1.88 m (5′ and 6′1″)'],
-          ['Weight', 'Maximum 95 kg / 210 lbs / 15 stone'],
-          ['Agility', 'Able to get in and out of a bath unaided'],
-          ['General health', 'You should be physically fit and well. The nature of our airfield may limit access for the less physically able.'],
-          ['Overall health', 'You will be asked to declare your fitness to fly a glider, free from certain physical or mental conditions that might specifically impact on your ability to fly in a glider and that might put your own or another’s safety at risk.'],
-        ],
-      },
-      { t: 'p', text: 'Please contact us to discuss your requirements (dietary or otherwise) and we’ll do our best to accommodate you.' },
-      { t: 'p', text: 'Terms and conditions apply.' },
     ],
   },
 
@@ -980,7 +1013,7 @@ export const SITE_MENU: { title: string; items: { href: string; text: string }[]
     items: [
       { href: '/', text: 'Glider Flight Experience' },
       { href: '/the-flight', text: 'The flight, step by step' },
-      { href: '/book', text: 'Book a flight' },
+      { href: '/book', text: 'Booking calendar' },
       { href: '/gift', text: 'Give as a gift' },
       { href: '/redeem', text: 'Use a voucher or change a date' },
     ],
@@ -988,10 +1021,9 @@ export const SITE_MENU: { title: string; items: { href: string; text: string }[]
   {
     title: 'Learn to glide',
     items: [
-      { href: '/glide-with-us', text: 'Glide with us' },
+      { href: '/learn-to-glide', text: 'Learn to glide, and courses' },
       { href: '/membership', text: 'Membership' },
       { href: '/junior-gliding', text: 'Junior gliding' },
-      { href: '/courses', text: 'Residential courses' },
       { href: '/fleet', text: 'Our fleet' },
     ],
   },

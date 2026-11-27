@@ -54,7 +54,7 @@ src/
 │   │   ├── pay/[id]/         The stand-in payment page, while there is no Stripe key
 │   │   ├── thanks/           The receipt
 │   │   ├── v/[code]/         One booking or voucher. The code is the key to it
-│   │   ├── [page]/           The information pages (membership, courses, fleet …)
+│   │   ├── [page]/           The information pages (learn to glide, membership, fleet …)
 │   │   ├── visiting-pilots/  Visiting pilots, and its eight pages
 │   │   └── actions.ts        What a visitor can do. Everything they send is checked here
 │   ├── office/               STAFF ONLY: bookings, sessions, vouchers, staff sign-ins
@@ -80,6 +80,15 @@ scripts/copy-public-files.mjs Copies photographs and PDFs in from the present we
 - An **order** (`fly_orders`) is one purchase. A **voucher** (`fly_vouchers`) is one flight
   owed to one person: `held` while somebody pays (30 minutes), then `booked`, then `flown`;
   a gift is `unused` until its owner picks a date; `void` is finished with.
+- **The calendar also marks the residential course weeks** (`COURSE_WEEKS` in
+  `src/content/public-site.ts`), so a visitor sees everything on one calendar. A course
+  is not sold online: the club reserves places by telephone or email with a deposit, and
+  how many places a course has is not published. Pressing a course day says how to
+  reserve and books nothing. Do not turn that into an online sale without the club giving
+  the number of places and its terms for the deposit.
+- "Learn to glide" (`/learn-to-glide`) is the present website's "Our offer" page and its
+  "Residential courses" page as one. `/glide-with-us` and `/courses` redirect to it
+  (`next.config.mjs`). When pages are merged, add a redirect; never just remove one.
 - A date can be changed online until `CHANGE_UNTIL_DAYS` (2) days before; after that the
   office does it. A session cancelled for weather frees everybody in it to rebook, free.
 - While there is no `STRIPE_SECRET_KEY` the site is a **preview**: the pay step is a

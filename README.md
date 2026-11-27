@@ -107,6 +107,11 @@ Card details never reach this site: the buyer pays on Stripe's own page.
   `src/content/fly.ts` (the flight: price, what is included, who can fly, questions) or
   `src/content/public-site.ts` (every other page). Both are plain lists of words, with
   notes at the top.
+- **Residential course weeks** are marked on the booking calendar with a "C" and listed
+  on the Learn to glide page. They come from `COURSE_WEEKS` near the top of
+  `src/content/public-site.ts`: change the dates there each year (and the same dates in
+  the words of the `learn-to-glide` page lower down). A course is reserved with the office
+  by telephone or email, as the club asks; the calendar says so and takes no course booking.
 - **Reviews**: `reviews` in `src/content/fly.ts` is empty and the section stays hidden
   until real ones are put in, word for word, with where each was posted. Never invent one.
 

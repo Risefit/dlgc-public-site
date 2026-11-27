@@ -17,9 +17,8 @@ type Group = { title: string; items: { href: string; text: string }[] };
 
 const TOP = [
   { href: '/the-flight', text: 'The flight' },
-  { href: '/glide-with-us', text: 'Learn to glide' },
+  { href: '/learn-to-glide', text: 'Learn to glide' },
   { href: '/membership', text: 'Membership' },
-  { href: '/courses', text: 'Courses' },
   { href: '/visiting-pilots', text: 'Visiting pilots' },
 ];
 

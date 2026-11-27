@@ -2,7 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { club, pounds, PRODUCTS } from '@/content/fly';
-import { GALLERY, contact, fileUrl, type Block, type InfoPage, type Next, type Photo } from '@/content/public-site';
+import { GALLERY, contact, courseFacts, courseWeeks, fileUrl, type Block, type InfoPage, type Next, type Photo } from '@/content/public-site';
 
 /**
  * THE CLUB'S PUBLIC INFORMATION PAGES — how a page from src/content/public-site.ts is
@@ -223,9 +223,24 @@ export function Blocks({ blocks }: { blocks: Block[] }) {
             );
           case 'h':
             return (
-              <h2 key={key} className="display !mt-10 text-3xl first:!mt-0">
+              <h2 key={key} id={b.id} className="display !mt-10 scroll-mt-24 text-3xl first:!mt-0">
                 {b.text}
               </h2>
+            );
+          case 'courseWeeks':
+            return (
+              <ul key={key} className="grid gap-3 sm:grid-cols-3">
+                {courseWeeks().map((w) => (
+                  <li key={w.start} className="card flex flex-col p-4">
+                    <span className="text-sm font-semibold uppercase tracking-[0.12em] text-slate2">Course week</span>
+                    <span className="mt-1 text-lg font-semibold text-navy">{w.label}</span>
+                    <span className="mt-1 text-inkMuted">{courseFacts.price} per person</span>
+                    <Link href={`/book?month=${w.start.slice(0, 7)}`} className="tap link mt-auto pt-2 font-semibold">
+                      Show on the calendar<span className="sr-only">: {w.label}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             );
           case 'list':
             return (
@@ -445,6 +460,9 @@ function Aside({ next }: { next: Next }) {
             <a href={`mailto:${contact.email}?subject=Residential%20course`} className="pill-line justify-center">
               Email the office
             </a>
+            <Link href={`/book?month=${courseWeeks()[0]?.start.slice(0, 7) ?? ''}`} className="pill-line justify-center">
+              Course weeks on the calendar
+            </Link>
           </div>
         </div>
       )}
