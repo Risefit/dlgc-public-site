@@ -1,0 +1,289 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    /* 18px base — this membership skews older. Do not reduce. */
+    font-size: 18px;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-white text-ink antialiased font-sans;
+    /* Plex has proper old-style/lining figures and real ligatures; ask for
+       them rather than leaving the browser to guess. */
+    font-feature-settings: 'kern' 1, 'liga' 1, 'calt' 1;
+  }
+
+  /* Numbers that sit in columns — rota dates, counts, times, prices — must
+     line up. Tabular figures are the whole reason to specify a typeface with
+     good numerals. */
+  table, .tabular, time, .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Visible focus everywhere. WCAG 2.4.7 — the old site had none. */
+  *:focus-visible {
+    outline: 3px solid #1F6FA8;
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+
+  /**
+   * HEADINGS. The site ran on a 500/600 weight range — 84 font-medium and 72
+   * font-semibold against 6 font-bold — so headings barely outranked labels.
+   * Display sizes now carry 700, body stays 400, and the gap between them is
+   * what creates hierarchy without needing a rule or a box to signal it.
+   *
+   * Optical sizing: the larger the type, the tighter the tracking. Set at the
+   * scale in tailwind.config.ts rather than here so it travels with the size.
+   */
+  h1, h2 {
+    @apply text-navy font-bold;
+    text-wrap: balance;
+  }
+
+  h3, h4 {
+    @apply text-navy font-semibold;
+    text-wrap: balance;
+  }
+
+  /* Body copy wants a real 400, not the 500 that was carrying most text. */
+  p, li, dd {
+    font-weight: 400;
+  }
+
+  /* Never let a long URL or table force horizontal scroll. WCAG 1.4.10 */
+  img, table { max-width: 100%; }
+}
+
+@layer components {
+  /**
+   * CONTAINERS — four elevation steps, matching the shadow tokens.
+   *
+   * The rule that makes this read as designed rather than decorated: a
+   * container gets EITHER a border OR a shadow, not both, except at the top
+   * step where the shadow is doing real work and the hairline keeps the edge
+   * crisp. Everything previously had both, which is why the interface looked
+   * outlined rather than layered.
+   */
+  .card-flat {
+    @apply bg-white border border-skyLine rounded-card shadow-flat;
+    overflow-wrap: break-word;
+  }
+
+  .card {
+    @apply bg-white border border-skyLine rounded-card shadow-card;
+    /* Document titles come from the old site's filenames and include tokens
+       like "DLGC SportDvlpmntPlanApril2013.revD2013" with no break opportunity.
+       Without this they push the page sideways on a phone. */
+    overflow-wrap: break-word;
+  }
+
+  /* Interactive cards: raise on hover, and move a hair. Both are cheap signals
+     that a whole card is a target rather than just the link inside it. */
+  .card-interactive {
+    @apply card transition-all duration-200;
+  }
+  .card-interactive:hover {
+    @apply border-sky shadow-lift;
+    transform: translateY(-1px);
+  }
+
+  /* The two or three things per page that sit above everything else. */
+  .card-panel {
+    @apply bg-white border border-skyLine/70 rounded-card shadow-panel;
+    overflow-wrap: break-word;
+  }
+
+  .link {
+    @apply text-sky underline decoration-skyLine decoration-2 underline-offset-2
+           hover:text-skyDark hover:decoration-sky transition-colors;
+  }
+
+  /* Minimum 44x44 touch target (WCAG 2.5.8) — in practice much larger. */
+  .tap {
+    @apply min-h-[44px] inline-flex items-center;
+  }
+
+  /* A compact control for a dense list — the roles and buttons beside each
+     name on the Members page. Still 44px tall wherever a finger does the
+     pressing (rule 7 of CLAUDE.md); only with a mouse, which can hit a small
+     target, does it drop to 34px. Use .tap everywhere else. */
+  .tap-sm {
+    @apply min-h-[44px] inline-flex items-center;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .tap-sm { min-height: 34px; }
+  }
+
+  .prose-club {
+    @apply max-w-prose2 leading-relaxed;
+    /* Old notices quote bare URLs inline. Without this one line they push the
+       whole page sideways on a phone, which rule 2 of CLAUDE.md forbids. */
+    overflow-wrap: anywhere;
+  }
+  .prose-club p { @apply mb-4; }
+  .prose-club a { @apply link; }
+}
+
+/* ── BANDS ────────────────────────────────────────────────────────────────
+   Pages are broken into full-width bands of tone instead of white cards on
+   grey. A band runs edge to edge; its content stays on the page's normal
+   column, so text lines up with everything above and below it.
+
+   .bleed does that with a margin/padding pair. It makes the element as wide
+   as the window, which is fractionally wider than the page when a scrollbar
+   is showing — the page layout carries `overflow-x: clip` so that can never
+   become a horizontal scrollbar (CLAUDE.md rule 2). Do not remove either half. */
+@layer components {
+  .bleed {
+    margin-inline: calc(50% - 50vw);
+    padding-inline: calc(50vw - 50%);
+  }
+
+  /* The dark opening band: deep navy, a glow low in the frame like first light
+     over the edge, and the contour drawing behind it all. The drawing is
+     decoration (tools/make-contours.mjs) — it is not a map of anywhere. */
+  .band-dark { @apply bleed; }
+  /* .ground-dark is the same surface without the bleed, for an element that
+     is already full width (the sign-in page). */
+  .band-dark,
+  .ground-dark {
+    @apply relative text-white;
+    isolation: isolate;
+    background-color: #0C2D49;
+    background-image:
+      radial-gradient(80% 110% at 88% 118%, rgba(217, 112, 43, 0.30), transparent 62%),
+      radial-gradient(70% 90% at 0% 0%, rgba(31, 111, 168, 0.45), transparent 65%);
+  }
+  .band-dark::before,
+  .ground-dark::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: url('/img/contours-dark.svg') center / cover no-repeat;
+    opacity: 0.26;
+    pointer-events: none;
+  }
+
+  /* Light bands. White and cloud alternate down a page; the contour variant
+     is for the one or two bands per page that deserve a little more. */
+  .band-white { @apply bleed bg-white; }
+  .band-cloud { @apply bleed bg-cloud; }
+  .band-contour { @apply bleed; }
+  /* .ground-contour: the same surface without the bleed (the footer). */
+  .band-contour,
+  .ground-contour {
+    @apply relative bg-cloud;
+    isolation: isolate;
+  }
+  .band-contour::before,
+  .ground-contour::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: url('/img/contours-light.svg') center / cover no-repeat;
+    opacity: 0.07;
+    pointer-events: none;
+  }
+
+  /* <Section> — see ui.tsx. A direct child of the page is a band; white and
+     cloud alternate by position. `:nth-child(… of .sec)` is ignored by browsers
+     older than 2023, where every band is simply white: still correct, just
+     less varied. */
+  .sec { margin-bottom: 2.5rem; scroll-margin-top: 1rem; }
+  main > .sec {
+    margin-bottom: 0;
+    margin-inline: calc(50% - 50vw);
+    padding-inline: calc(50vw - 50%);
+    padding-block: 2.75rem;
+    background-color: #fff;
+  }
+  main > .sec:nth-child(even of .sec) { @apply bg-cloud; }
+  @media (min-width: 1024px) { main > .sec { padding-block: 3.5rem; } }
+
+  /* A band that ends a page runs down to the footer, and whatever follows a
+     page header that is not itself a band gets room to breathe. */
+  main > .sec:last-child,
+  main > [class*='band-']:last-child { margin-bottom: -2rem; }
+  @media (min-width: 1024px) {
+    main > .sec:last-child,
+    main > [class*='band-']:last-child { margin-bottom: -2.5rem; }
+  }
+  main > .page-head + *:not(.sec):not([class*='band-']) { margin-top: 2rem; }
+  main > .sec + *:not(.sec):not([class*='band-']) { margin-top: 2rem; }
+  main > *:not(.sec):not([class*='band-']) + .sec { margin-top: 2rem; }
+
+  /* A dated piece of writing — a notice, a blog entry — set as reading text
+     with a rule between items rather than a box round each. */
+  .story { @apply border-t border-skyLine py-8; }
+  .story:first-child { @apply border-t-0 pt-0; }
+  .story:last-child { @apply pb-0; }
+
+  /* Display type: page titles and band headings. The <em> is the phrase picked
+     out in italic — windsock orange on a dark band, sky on a light one. */
+  .display {
+    @apply font-display;
+    font-weight: 560;
+    letter-spacing: -0.012em;
+    line-height: 1.06;
+    font-feature-settings: 'kern' 1, 'liga' 1, 'lnum' 1;
+  }
+  .display em {
+    font-style: italic;
+    font-weight: 470;
+    @apply text-skyDark;
+  }
+  .band-dark .display,
+  .ground-dark .display { @apply text-white; }
+  /* A white card on a dark surface is a light surface again. Without this,
+     anything in it that takes its colour from its surroundings — above all
+     what somebody TYPES into a box — is white on white. That is exactly what
+     happened on the sign-in and join pages in November 2026: members could
+     not see their own typing. */
+  .band-dark .card,
+  .ground-dark .card,
+  .band-dark .card-panel,
+  .ground-dark .card-panel { @apply text-ink; }
+  .band-dark .card :is(input, textarea, select),
+  .ground-dark .card :is(input, textarea, select) { @apply bg-white text-ink; }
+  .band-dark .display em,
+  .ground-dark .display em { @apply text-windsock; }
+
+  /* Big figures with a small label under each. */
+  .figure {
+    @apply font-display;
+    font-weight: 560;
+    letter-spacing: -0.012em;
+    line-height: 1;
+    white-space: nowrap;
+    font-feature-settings: 'lnum' 1;
+  }
+
+  /* Pill buttons — the primary actions on a band. 48px tall for cold hands. */
+  .pill {
+    @apply inline-flex min-h-[48px] items-center gap-2 rounded-full px-5 py-2.5 font-semibold transition-colors;
+  }
+  .pill-accent { @apply pill bg-windsock text-deep hover:bg-white; }
+  .pill-ghost { @apply pill border border-white/55 text-white hover:border-white hover:bg-white/10; }
+  .pill-solid { @apply pill bg-navy text-white hover:bg-skyDark; }
+  .pill-line { @apply pill border border-navy/40 text-navy hover:border-navy hover:bg-white; }
+
+  .band-dark :focus-visible,
+  .ground-dark :focus-visible { outline-color: #F2A65A; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .no-print { display: none !important; }
+}

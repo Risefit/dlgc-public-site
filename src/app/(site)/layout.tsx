@@ -1,0 +1,174 @@
+import Link from 'next/link';
+import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
+import { club } from '@/content/fly';
+import { SITE_MENU, contact } from '@/content/public-site';
+import { FlyMenu } from '@/components/fly/FlyMenu';
+import { stripeReady, stripeTestKey } from '@/lib/stripe';
+import { flyAddress } from '@/lib/fly-orders';
+
+/**
+ * THE PUBLIC PAGES — everything a visitor sees.
+ *
+ * They sell the Glider Flight Experience, take a booking and a payment, and
+ * look after vouchers; and they carry everything the club says about itself:
+ * membership, courses, the fleet, visiting pilots and the rest. The sales
+ * words and prices are in src/content/fly.ts; the club's information pages
+ * are in src/content/public-site.ts; and nowhere else.
+ *
+ * While the club has no Stripe account the pages run in test mode and say so
+ * in a strip across the top, and search engines are asked to stay away. Once
+ * STRIPE_SECRET_KEY is set (a live key) the strip goes and the pages can be
+ * found.
+ */
+
+const live = () => stripeReady() && !stripeTestKey();
+
+export function generateMetadata(): Metadata {
+  return {
+    metadataBase: new URL(flyAddress()),
+    title: { absolute: 'Glider Flight Experience in the Peak District · Derbyshire & Lancashire Gliding Club', template: '%s · Derbyshire & Lancashire Gliding Club' },
+    description:
+      'Fly a glider over the Peak District from Camphill, with an instructor. A winch launch to a thousand feet or more and around ten minutes in the air. £119. Book a date or give it as a gift.',
+    robots: live() ? { index: true, follow: true } : { index: false, follow: false },
+    openGraph: { title: 'Fly a glider over the Peak District', description: 'A winch launch from Camphill with an instructor. £119. Book a date or give it as a gift.', images: ['/img/camphill-windsock-approach.jpg'], type: 'website' },
+  };
+}
+
+const Glider = () => (
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M2 14l20-7-9 9-3-2-2 4-1-3-5-1z" fill="currentColor" />
+  </svg>
+);
+
+export default function FlyLayout({ children }: { children: ReactNode }) {
+  const test = !live();
+  return (
+    <div className="flex min-h-screen flex-col bg-white">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-3 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-navy focus:shadow-lift">
+        Skip to main content
+      </a>
+      {test && (
+        <p className="bg-warnTint px-4 py-2 text-center text-sm font-medium text-warn no-print" role="status">
+          Preview: <span className="hidden sm:inline">payments are in test mode. </span>No money is taken and no real flight is booked.
+        </p>
+      )}
+      <header className="sticky top-0 z-40 bg-deep text-white shadow-card no-print">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3">
+          <Link href="/" className="tap min-w-0 gap-2.5 font-semibold">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/15 text-windsock">
+              <Glider />
+            </span>
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate sm:hidden">
+                <abbr title="Derbyshire and Lancashire Gliding Club" className="no-underline">
+                  DLGC
+                </abbr>
+              </span>
+              <span className="hidden truncate sm:block">Derbyshire &amp; Lancashire</span>
+              <span className="block truncate text-sm font-normal text-white/80">
+                <span className="hidden sm:inline">Gliding Club · </span>Camphill
+              </span>
+            </span>
+          </Link>
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <FlyMenu groups={SITE_MENU} />
+            <Link href="/book" className="pill-accent !min-h-[44px] !px-4 !py-2 sm:!px-5">
+              Book<span className="hidden sm:inline">&nbsp;a flight</span>
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main id="main" className="flex-1">
+        {children}
+      </main>
+
+      <footer className="bg-deep text-white/85 no-print">
+        <div className="mx-auto max-w-6xl px-4 py-10">
+          <nav aria-label="The whole site" className="grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4">
+            {SITE_MENU.map((g) => (
+              <div key={g.title}>
+                <p className="font-semibold text-white">{g.title}</p>
+                <ul className="mt-2 text-sm">
+                  {g.items.map((l) => (
+                    <li key={l.href}>
+                      <Link href={l.href} className="tap text-white underline decoration-white/40 underline-offset-4">
+                        {l.text}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
+          <div className="mt-10 grid gap-8 border-t border-white/15 pt-8 sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <p className="font-semibold text-white">Our location</p>
+              <address className="mt-2 text-sm not-italic">
+                {contact.address.slice(1).map((l) => (
+                  <span key={l} className="block">
+                    {l}
+                  </span>
+                ))}
+              </address>
+              <p className="mt-2 text-sm">
+                <a href={club.mapUrl} target="_blank" rel="noopener noreferrer" className="tap text-white underline decoration-white/40 underline-offset-4">
+                  Open in Google Maps<span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              </p>
+            </div>
+            <div>
+              <p className="font-semibold text-white">Contact us</p>
+              <ul className="mt-2 text-sm">
+                {contact.phones.map((p) => (
+                  <li key={p.name}>
+                    {p.name}:{' '}
+                    <a href={`tel:${p.tel.replace(/\s/g, '')}`} className="tap whitespace-nowrap font-semibold text-white underline decoration-white/40 underline-offset-4">
+                      {p.tel}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-sm">
+                <a href={`mailto:${club.email}`} className="tap break-all text-white underline decoration-white/40 underline-offset-4">
+                  {club.email}
+                </a>
+              </p>
+            </div>
+            <div>
+              <p className="font-semibold text-white">Office hours</p>
+              <p className="mt-2 text-sm">{club.office.hours}.</p>
+              <p className="mt-2 text-sm">Glider Flight Experiences run from March until October.</p>
+            </div>
+            <div>
+              <p className="font-semibold text-white">Follow the club</p>
+              <ul className="mt-2 text-sm">
+                {[
+                  [club.facebook, 'Facebook'],
+                  [club.instagram, 'Instagram'],
+                  [club.termsUrl, 'Flight experience terms (PDF)'],
+                ].map(([href, text]) => (
+                  <li key={href}>
+                    <a href={href} target="_blank" rel="noopener noreferrer" className="tap text-white underline decoration-white/40 underline-offset-4">
+                      {text}
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                  </li>
+                ))}
+                <li>
+                  <Link href="/office" className="tap text-white/80 underline decoration-white/30 underline-offset-4">
+                    Staff sign-in
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          </div>
+          <p className="mt-8 text-sm text-white/70">
+            © {new Date().getFullYear()} {club.name}. Gliding at Camphill since 1935.
+          </p>
+        </div>
+      </footer>
+    </div>
+  );
+}
