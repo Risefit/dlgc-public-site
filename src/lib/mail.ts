@@ -1,7 +1,8 @@
 /**
  * EMAIL FROM THE SITE — one place that talks to Resend.
  *
- * Runs on the server only. Needs two settings in Vercel:
+ * Runs on the server only. Needs two settings in Vercel (and a third,
+ * OFFICE_NOTIFY_EMAIL, if the office wants a note when something arrives):
  *   RESEND_API_KEY   the club's Resend key (never in this repository)
  *   MAIL_FROM        the sender, e.g. "DLGC Flights <bookings@…>", on a domain
  *                    Resend has verified
@@ -97,4 +98,31 @@ export function siteAddress(): string {
   const vercel = (process.env.VERCEL_PROJECT_PRODUCTION_URL || '').trim();
   if (vercel) return `https://${vercel}`;
   return 'http://localhost:3000';
+}
+
+/* ── Small parts every email from the site is built from ────────────────── */
+
+/** Make text safe to put inside an email's HTML. */
+export const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/** The white card every email sits in. `inner` is HTML already made safe. */
+export const emailShell = (inner: string) =>
+  `<!doctype html><html lang="en"><body style="margin:0;padding:24px;background:#EEF2F7;font-family:Arial,Helvetica,sans-serif;font-size:17px;line-height:1.5;color:#0E1F2E"><div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;padding:28px">${inner}</div></body></html>`;
+export const emailPara = (text: string, muted = false) => `<p style="margin:0 0 14px${muted ? ';color:#33485A' : ''}">${esc(text)}</p>`;
+export const emailButton = (href: string, label: string) =>
+  `<p style="margin:0 0 18px"><a href="${esc(href)}" style="display:inline-block;background:#123A5C;color:#ffffff;font-weight:bold;text-decoration:none;padding:13px 22px;border-radius:999px">${esc(label)}</a></p>`;
+/** A small table of facts: a receipt, or the details of a booking. */
+export const emailFacts = (title: string, rows: [string, string][]) =>
+  `<div style="border:1px solid #D5DEEA;border-radius:12px;padding:16px 18px;margin:0 0 18px"><p style="margin:0 0 8px;font-weight:bold;color:#123A5C">${esc(title)}</p><table role="presentation" style="border-collapse:collapse;width:100%">${rows
+    .map(([k, v]) => `<tr><td style="padding:3px 14px 3px 0;color:#33485A;vertical-align:top;white-space:nowrap">${esc(k)}</td><td style="padding:3px 0;vertical-align:top">${esc(v)}</td></tr>`)
+    .join('')}</table></div>`;
+
+/** Tell the office that something has arrived. Says what kind of thing, never whose: the details stay in the database. */
+export async function notifyOffice(subject: string, what: string) {
+  const office = (process.env.OFFICE_NOTIFY_EMAIL || '').trim();
+  if (!mailReady() || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(office)) return;
+  try {
+    await sendMail({ to: office, subject, text: [what, '', `See it here, signed in: ${siteAddress()}/office`, '', 'The details are not in this email on purpose.'].join('\n') });
+  } catch {
+    // A courtesy only: it is on the office page either way.
+  }
 }

@@ -2,34 +2,38 @@ import Image from 'next/image';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { Closing, InfoHero } from '@/components/fly/Info';
-import { COURSE_PAGES, courseFacts, courseWeeks, fileUrl, soloInSummer } from '@/content/public-site';
+import { COURSE_PAGES, courseWeeks, fileUrl, soloInSummer } from '@/content/public-site';
+import { courseSale, money } from '@/content/courses';
 
 /** COURSES — the two the club runs, side by side, each leading to its own page. */
 
 const title = 'Courses';
-const lead = 'Two ways to learn in one go: four weeks in the summer with solo as the aim, or five days living at the club.';
+const lead = 'Two ways to learn in one go: four weeks in the summer with solo as the aim, or five days living at the club. Book either online.';
 const hero = COURSE_PAGES[1].hero!;
 
 export const metadata: Metadata = {
   title,
-  description: 'Gliding courses at Camphill in the Peak District: Solo in Summer, a four-week course aiming for your first solo, and five-day residential courses at £995.',
+  description: 'Gliding courses at Camphill in the Peak District: Solo in Summer, a four-week course aiming for your first solo, and five-day residential courses. Book online with a deposit.',
   openGraph: { title, description: lead, images: [fileUrl(hero.file)] },
 };
 
 export default function Courses() {
   const weeks = courseWeeks();
+  const fiveDay = courseSale('five-day')!;
   const facts: Record<string, [string, string][]> = {
     'solo-in-summer': [
       ['Length', soloInSummer.length],
-      ['When', `${soloInSummer.when}. Dates to be announced`],
+      ['When', soloInSummer.when],
       ['Price', soloInSummer.price],
+      ['To book', soloInSummer.deposit],
       ['Places', soloInSummer.places],
       ['Afterwards', soloInSummer.after],
     ],
     'five-day': [
       ['Length', 'Five days, living at the club'],
       ['When', weeks.map((w) => w.label).join(' · ')],
-      ['Price', `${courseFacts.price} per person`],
+      ['Price', `${money(fiveDay.pricePence)} per person`],
+      ['To book', `${money(fiveDay.depositPence)} deposit per person, paid online when you book`],
       ['Places', 'Six people at most on each course'],
       ['Includes', 'Flying fees, five nights’ accommodation from Sunday, and all main meals'],
     ],
@@ -58,8 +62,11 @@ export default function Courses() {
                     </div>
                   ))}
                 </dl>
-                <p className="mt-auto pt-5">
-                  <Link href={`/courses/${c.slug}`} className="pill-solid">
+                <p className="mt-auto flex flex-wrap gap-2.5 pt-5">
+                  <Link href={`/courses/${c.slug}/book`} className="pill-solid">
+                    Book a place<span className="sr-only">: {c.title}</span>
+                  </Link>
+                  <Link href={`/courses/${c.slug}`} className="pill-line">
                     {c.title}: the details
                   </Link>
                 </p>

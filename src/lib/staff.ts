@@ -6,15 +6,17 @@ import { adminClient } from '@/lib/supabase/admin';
  * WHO IS STAFF — the people who may open /office: see the bookings, open and
  * cancel flying sessions, issue vouchers.
  *
- * A staff member is a sign-in in this site's Supabase project that carries
+ * A staff member is a sign-in in the club's Supabase project that carries
  * the mark `office: true`. The mark is kept where only the server can write
  * it (app_metadata), so nobody can give it to themselves: not by signing up,
  * not from a browser. The first one is made by hand in Supabase (README,
  * "The first staff sign-in"); after that, staff add and remove each other on
  * the office page.
  *
- * This has nothing to do with the members' portal or with Free Flight. It is
- * its own short list, in its own database.
+ * The Supabase project is shared with the members' portal, so a member of
+ * staff may be the same account as a portal member. The mark `office` is this
+ * site's alone: it opens nothing in the portal, and the portal's own marks
+ * open nothing here. Nothing to do with Free Flight.
  */
 export const isStaff = (user: User | null | undefined) => user?.app_metadata?.office === true;
 

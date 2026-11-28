@@ -83,6 +83,8 @@ export function createCheckout(o: {
     'metadata[order]': o.orderId,
     'metadata[ref]': o.ref,
     'payment_intent_data[description]': `${o.name} ${o.ref}`,
+    // Stripe emails its own receipt for the payment to the buyer (live payments only).
+    'payment_intent_data[receipt_email]': o.email,
     // {CHECKOUT_SESSION_ID} is filled in by Stripe itself.
     success_url: o.successUrl,
     cancel_url: o.cancelUrl,

@@ -2,8 +2,9 @@ import Image from 'next/image';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { club, pounds, PRODUCTS } from '@/content/fly';
-import { COURSE_PAGES, GALLERY, contact, courseFacts, courseWeeks, fileUrl, type Block, type InfoPage, type Next, type Photo } from '@/content/public-site';
-import EnquiryForm from '@/components/fly/EnquiryForm';
+import { COURSE_PAGES, GALLERY, contact, courseWeeks, fileUrl, type Block, type InfoPage, type Next, type Photo } from '@/content/public-site';
+import { courseRuns, courseSale, money } from '@/content/courses';
+import CourseDates from '@/components/fly/CourseDates';
 
 /**
  * THE CLUB'S PUBLIC INFORMATION PAGES — how a page from src/content/public-site.ts is
@@ -228,34 +229,16 @@ export function Blocks({ blocks }: { blocks: Block[] }) {
                 {b.text}
               </h2>
             );
-          case 'courseWeeks':
+          case 'bookCourse': {
+            const sale = courseSale(b.course);
+            if (!sale) return null;
             return (
-              <ul key={key} className="grid gap-3 sm:grid-cols-3">
-                {courseWeeks().map((w) => (
-                  <li key={w.start} className="card flex flex-col p-4">
-                    <span className="text-sm font-semibold uppercase tracking-[0.12em] text-slate2">Course week</span>
-                    <span className="mt-1 text-lg font-semibold text-navy">{w.label}</span>
-                    <span className="mt-1 text-inkMuted">{courseFacts.price} per person</span>
-                    <Link href={`/book?month=${w.start.slice(0, 7)}`} className="tap link mt-auto pt-2 font-semibold">
-                      Show on the calendar<span className="sr-only">: {w.label}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            );
-          case 'enquire': {
-            const course = COURSE_PAGES.find((c) => c.slug === b.course);
-            if (!course) return null;
-            // A course with dates offers them to choose from; one without asks to be told.
-            const weeks = b.course === 'five-day' ? courseWeeks().map((w) => ({ start: w.start, label: w.label })) : [];
-            return (
-              <EnquiryForm
+              <CourseDates
                 key={key}
-                course={b.course}
-                courseName={course.title}
-                weeks={weeks}
-                button={weeks.length > 0 ? 'Ask for a place' : 'Tell me when the dates are announced'}
-                officeTel={club.office.tel}
+                dates={courseRuns(b.course).map((r) => ({ key: r.key, start: r.start, label: r.label, href: `/courses/${r.course}/book?run=${r.start}` }))}
+                price={money(sale.pricePence)}
+                deposit={money(sale.depositPence)}
+                calendar
               />
             );
           }
@@ -482,11 +465,11 @@ function Aside({ next }: { next: Next }) {
             ))}
           </ul>
           <div className="mt-4 flex flex-col gap-2.5">
-            <a href="tel:01298871207" className="pill-solid justify-center">
-              Ring 01298 871207
-            </a>
+            <Link href="/courses" className="pill-solid justify-center">
+              Dates, and book a place
+            </Link>
             <Link href={`/book?month=${courseWeeks()[0]?.start.slice(0, 7) ?? ''}`} className="pill-line justify-center">
-              Course weeks on the calendar
+              Courses on the calendar
             </Link>
           </div>
         </div>

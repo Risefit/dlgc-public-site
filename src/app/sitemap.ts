@@ -13,7 +13,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...PAGES.map((p) => `/${p.slug}`),
     '/membership/apply',
     '/courses',
-    ...COURSE_PAGES.map((p) => `/courses/${p.slug}`),
+    ...COURSE_PAGES.flatMap((p) => [`/courses/${p.slug}`, `/courses/${p.slug}/book`]),
     '/visiting-pilots',
     ...VISITING_PAGES.map((p) => `/visiting-pilots/${p.slug}`),
   ];

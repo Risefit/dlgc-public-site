@@ -231,7 +231,10 @@ export async function voidTests(): Promise<Outcome> {
     const { admin } = await requireStaff();
     const { data, error } = await admin.from('fly_vouchers').update({ status: 'void', slot_id: null, seat: null }).eq('demo', true).in('status', ['unused', 'booked', 'flown', 'held']).select('code');
     if (error) throw new Error(error.message);
-    return { ok: true, message: `${data?.length ?? 0} test ${data?.length === 1 ? 'booking' : 'bookings'} cleared.` };
+    // Test course places too: the seats are freed. (If the courses' table is not there yet, there are none.)
+    const { data: places } = await admin.from('course_places').update({ status: 'cancelled', seat: null, held_until: null, cancelled_at: new Date().toISOString(), note: 'Test booking, cleared.' }).eq('demo', true).in('status', ['booked', 'held', 'offered']).select('id');
+    const n = (data?.length ?? 0) + (places?.length ?? 0);
+    return { ok: true, message: `${n} test ${n === 1 ? 'booking' : 'bookings'} cleared.` };
   } catch (e) {
     return refuse(e);
   }
@@ -294,10 +297,28 @@ export async function listStaff(): Promise<StaffRow[]> {
   }
 }
 
+/** Find a sign-in by its email address. The project may hold many accounts that are nothing to do with this site. */
+async function userByEmail(admin: Awaited<ReturnType<typeof requireStaff>>['admin'], email: string) {
+  for (let page = 1; page <= 25; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+    if (error) throw new Error(error.message);
+    const hit = data.users.find((u) => (u.email ?? '').toLowerCase() === email);
+    if (hit) return hit;
+    if (data.users.length < 200) break;
+  }
+  return null;
+}
+
 /**
- * ADD A STAFF SIGN-IN. The person adding it chooses the first password and
- * tells their colleague, who should be the only other one to know it. Twelve
- * characters at least.
+ * ADD A MEMBER OF STAFF.
+ *
+ * THIS SITE SHARES ITS SUPABASE PROJECT WITH THE MEMBERS' PORTAL, so the
+ * person may already have a sign-in there. If they have, this only gives
+ * that sign-in the "office" mark: their password is left alone and they use
+ * the same one here. If they have not, a sign-in is made with a first
+ * password the person adding them chooses and passes on (twelve characters
+ * at least). A sign-in made here cannot open the members' portal: that needs
+ * the portal's own mark, which this site never gives.
  */
 export async function addStaff(input: Record<string, unknown>): Promise<Outcome> {
   try {
@@ -305,10 +326,19 @@ export async function addStaff(input: Record<string, unknown>): Promise<Outcome>
     const email = line(input?.email, 254).toLowerCase();
     const password = typeof input?.password === 'string' ? input.password : '';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { ok: false, message: 'Please check the email address.' };
+    const existing = await userByEmail(admin, email);
+    if (existing) {
+      if (isStaff(existing)) return { ok: false, message: 'That person is already staff here.' };
+      const { error } = await admin.auth.admin.updateUserById(existing.id, { app_metadata: { office: true } });
+      if (error) {
+        logSupabaseProblem('office, marking a sign-in as staff', { message: error.message });
+        return { ok: false, message: 'That could not be added just now. Please try again.' };
+      }
+      return { ok: true, message: 'Added. They already have a sign-in for the members’ portal, so they use that same email address and password here. The password you typed was not used.' };
+    }
     if (password.length < 12 || password.length > 200) return { ok: false, message: 'Choose a password of at least 12 characters. Three or four unrelated words work well.' };
     const { error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, app_metadata: { office: true } });
     if (error) {
-      if (/already|registered|exists/i.test(error.message)) return { ok: false, message: 'There is already a sign-in with that email address.' };
       logSupabaseProblem('office, adding a staff sign-in', { message: error.message });
       return { ok: false, message: 'That could not be added just now. Please try again.' };
     }
@@ -318,20 +348,28 @@ export async function addStaff(input: Record<string, unknown>): Promise<Outcome>
   }
 }
 
-/** REMOVE A STAFF SIGN-IN. Not your own: so there is always somebody left who can get in. */
+/**
+ * REMOVE A MEMBER OF STAFF. Not yourself: so there is always somebody left
+ * who can get in.
+ *
+ * IT TAKES THE "OFFICE" MARK AWAY AND NOTHING ELSE. The account is never
+ * deleted, because the same account may be somebody's sign-in to the members'
+ * portal, and deleting it would take that away too along with their records
+ * there. Without the mark the sign-in opens nothing on this site.
+ */
 export async function removeStaff(id: string): Promise<Outcome> {
   try {
     const { me, admin } = await requireStaff();
     if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) return { ok: false, message: 'That sign-in could not be found.' };
-    if (id === me.id) return { ok: false, message: 'You cannot remove your own sign-in. Ask another member of staff to do it.' };
+    if (id === me.id) return { ok: false, message: 'You cannot remove yourself. Ask another member of staff to do it.' };
     const { data, error: e1 } = await admin.auth.admin.getUserById(id);
     if (e1 || !data.user || !isStaff(data.user)) return { ok: false, message: 'That sign-in could not be found.' };
-    const { error } = await admin.auth.admin.deleteUser(id);
+    const { error } = await admin.auth.admin.updateUserById(id, { app_metadata: { office: false } });
     if (error) {
       logSupabaseProblem('office, removing a staff sign-in', { message: error.message });
       return { ok: false, message: 'That could not be removed just now. Please try again.' };
     }
-    return { ok: true, message: 'Removed. That sign-in no longer works.' };
+    return { ok: true, message: 'Removed. That person can no longer open the office pages. Nothing else about their sign-in has changed.' };
   } catch (e) {
     return refuse(e);
   }

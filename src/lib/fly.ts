@@ -50,7 +50,7 @@ export type Voucher = {
 export type Order = {
   id: string;
   ref: string;
-  kind: 'dated' | 'gift';
+  kind: 'dated' | 'gift' | 'course';
   product: string;
   quantity: number;
   amount_pence: number;
@@ -58,6 +58,8 @@ export type Order = {
   buyer_email: string;
   buyer_phone: string | null;
   gift_message: string | null;
+  /** for a course order: which course on which dates ("five-day:2027-07-05") */
+  course: string | null;
   status: 'pending' | 'paid' | 'expired' | 'refunded';
   demo: boolean;
   stripe_session: string | null;
@@ -276,10 +278,16 @@ export async function getSlot(admin: SupabaseClient, id: number | null): Promise
  * work done and changes nothing.
  *
  * A dated order's held seats become bookings. A gift order's vouchers are
- * made now. If a dated order's hold somehow ran out before the money arrived,
+ * made now. A course order's places become bookings (the `course` job). If a dated order's hold somehow ran out before the money arrived,
  * the customer is not left empty-handed: they get vouchers to book with.
  */
-export async function fulfilOrder(admin: SupabaseClient, orderId: string, how: { demo?: boolean; stripeSession?: string }): Promise<Order | null> {
+export async function fulfilOrder(
+  admin: SupabaseClient,
+  orderId: string,
+  how: { demo?: boolean; stripeSession?: string },
+  /** what to do for a course order: its places become bookings (src/lib/courses.ts) */
+  course?: (order: Order) => Promise<void>,
+): Promise<Order | null> {
   // Only the first caller gets a row back from this update.
   const { data: won, error } = await admin
     .from('fly_orders')
@@ -290,6 +298,12 @@ export async function fulfilOrder(admin: SupabaseClient, orderId: string, how: {
   if (error) throw new Error(error.message);
   const order = (won?.[0] as Order | undefined) ?? null;
   if (!order) return getOrder(admin, orderId);
+
+  // A course order has places, not vouchers.
+  if (order.kind === 'course') {
+    if (course) await course(order);
+    return order;
+  }
 
   const now = new Date().toISOString();
   let made = 0;

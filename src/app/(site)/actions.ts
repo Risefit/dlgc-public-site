@@ -6,7 +6,6 @@ import {
   NoRoom,
   bookableSlot,
   canChange,
-  fulfilOrder,
   getOrder,
   getSlot,
   getVoucher,
@@ -18,15 +17,16 @@ import {
   todayAtClub,
   validUntil,
 } from '@/lib/fly';
-import { createCheckout, stripeReady } from '@/lib/stripe';
+import { stripeReady } from '@/lib/stripe';
 import { saveEnquiry, type Pair, type Saved } from '@/lib/enquiries';
-import { coursePage, courseWeeks } from '@/content/public-site';
 import { declarations, medicalChoices, membershipTypes, reducedFees } from '@/content/membership-form';
-import { flyAddress, sendOrderEmail } from '@/lib/fly-orders';
+import { fulfil, sendOrderEmail } from '@/lib/fly-orders';
+import { CLOSED, EMAIL, PHONE, TRY_AGAIN, checkBuyer, line, notTooMany, toPayment } from '@/lib/checkout';
 
 /**
- * WHAT A VISITOR CAN DO — buy a flight on a date, buy one as a gift,
- * use a voucher, and change a date.
+ * WHAT A VISITOR CAN DO ABOUT A FLIGHT — buy one on a date, buy one as a
+ * gift, use a voucher, and change a date. (Courses are next door, in
+ * course-actions.ts.)
  *
  * THESE ARE OPEN TO THE WHOLE INTERNET. Nobody is signed in, so each one
  * trusts nothing it is sent:
@@ -46,59 +46,12 @@ import { flyAddress, sendOrderEmail } from '@/lib/fly-orders';
 export type Started = { ok: true; go: string } | { ok: false; message: string };
 export type Done = { ok: true; go: string } | { ok: false; message: string };
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const PHONE = /^(?=(?:.*\d){6,})[0-9+()\-. ]+$/;
-const line = (x: unknown, max: number) => (typeof x === 'string' ? x.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max + 1) : '');
 const para = (x: unknown, max: number) =>
   typeof x === 'string' ? x.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max + 1) : '';
 
-const CLOSED = 'Online booking is not open at the moment. Please ring the office to book.';
-const TRY_AGAIN = 'That did not go through. Nothing has been charged. Please try again.';
-
-type Buyer = { name: string; email: string; phone: string | null };
-function checkBuyer(raw: Record<string, unknown>): { ok: true; buyer: Buyer } | { ok: false; message: string } {
-  // A box no person can see. Only a robot fills it in.
-  if (typeof raw.website === 'string' && raw.website.trim() !== '') return { ok: false, message: TRY_AGAIN };
-  const name = line(raw.buyerName, 120);
-  const email = line(raw.email, 254).toLowerCase();
-  const phone = line(raw.phone, 40);
-  if (name.length < 2 || name.length > 120) return { ok: false, message: 'Please give your name.' };
-  if (!EMAIL.test(email) || email.length > 254) return { ok: false, message: 'Please check your email address. Your confirmation is sent there.' };
-  if (phone && (!PHONE.test(phone) || phone.length > 40)) return { ok: false, message: 'Please check the telephone number, or leave it empty.' };
-  return { ok: true, buyer: { name, email, phone: phone || null } };
-}
-
 /** Everybody flying has to meet the club's limits; the buyer says so before paying. */
 const allTicked = (x: unknown) => Array.isArray(x) && eligibility.every((e) => x.includes(e.id));
-const NOT_ELIGIBLE = 'Please confirm that everybody flying meets each of the limits. If you are not sure, ring the office before you book.';
-
-async function notTooMany(admin: NonNullable<ReturnType<typeof adminClient>>, email: string) {
-  const since = new Date(Date.now() - 30 * 60_000).toISOString();
-  const { count } = await admin.from('fly_orders').select('id', { count: 'exact', head: true }).eq('buyer_email', email).eq('status', 'pending').gte('created_at', since);
-  return (count ?? 0) < 6;
-}
-
-/** Send the buyer off to pay: Stripe's page, or the test page while there is no Stripe account. */
-async function toPayment(admin: NonNullable<ReturnType<typeof adminClient>>, order: { id: string; ref: string; kind: 'dated' | 'gift' }, p: { name: string; unit: number; quantity: number; email: string; description: string }): Promise<string> {
-  if (!stripeReady()) return `/pay/${order.id}`;
-  const at = flyAddress();
-  const session = await createCheckout({
-    orderId: order.id,
-    ref: order.ref,
-    name: p.name,
-    description: p.description,
-    unitPence: p.unit,
-    quantity: p.quantity,
-    email: p.email,
-    successUrl: `${at}/thanks?order=${order.id}&session_id={CHECKOUT_SESSION_ID}`,
-    cancelUrl: `${at}/${order.kind === 'gift' ? 'gift' : 'book'}?stopped=1`,
-    minutes: HOLD_MINUTES,
-  });
-  if (!session.url) throw new Error('stripe-refused');
-  const { error } = await admin.from('fly_orders').update({ stripe_session: session.id }).eq('id', order.id);
-  if (error) throw new Error(error.message);
-  return session.url;
-}
+const NOT_ELIGIBLE = 'Please confirm that everybody flying meets each of the limits. If you are not sure, ask the office before you book.';
 
 /** BUY A FLIGHT ON A DATE: keep the seats, then go and pay. */
 export async function startDatedOrder(input: Record<string, unknown>): Promise<Started> {
@@ -157,7 +110,7 @@ export async function startDatedOrder(input: Record<string, unknown>): Promise<S
       },
     );
 
-    const go = await toPayment(admin, { id, ref, kind: 'dated' }, { name: price.product.name, unit: price.product.pricePence, quantity: price.quantity, email: who.buyer.email, description: `${slot.day} ${slot.session}` });
+    const go = await toPayment(admin, { id, ref }, { name: price.product.name, unit: price.product.pricePence, quantity: price.quantity, email: who.buyer.email, description: `${slot.day} ${slot.session}`, back: '/book?stopped=1' });
     return { ok: true, go };
   } catch (e) {
     if (orderId) {
@@ -194,7 +147,7 @@ export async function startGiftOrder(input: Record<string, unknown>): Promise<St
       .single();
     if (error || !made) throw new Error(error?.message ?? 'no order');
     orderId = made.id as string;
-    const go = await toPayment(admin, { id: orderId, ref, kind: 'gift' }, { name: `${price.product.name} — gift voucher`, unit: price.product.pricePence, quantity: price.quantity, email: who.buyer.email, description: 'Valid for twelve months' });
+    const go = await toPayment(admin, { id: orderId, ref }, { name: `${price.product.name} — gift voucher`, unit: price.product.pricePence, quantity: price.quantity, email: who.buyer.email, description: 'Valid for twelve months', back: '/gift?stopped=1' });
     return { ok: true, go };
   } catch (e) {
     if (orderId) await admin.from('fly_orders').update({ status: 'expired' }).eq('id', orderId).eq('status', 'pending');
@@ -214,7 +167,8 @@ export async function completeTestPayment(orderId: string): Promise<Done> {
   try {
     const order = await getOrder(admin, orderId);
     if (!order || order.status !== 'pending') return { ok: false, message: 'That order has already been dealt with, or its time ran out. Please start again.' };
-    const done = await fulfilOrder(admin, order.id, { demo: true });
+    // Works for anything the site sells: a flight, a gift, a course deposit.
+    const done = await fulfil(admin, order.id, { demo: true });
     if (done) await sendOrderEmail(admin, done);
     return { ok: true, go: `/thanks?order=${order.id}` };
   } catch (e) {
@@ -305,44 +259,9 @@ export async function checkVoucher(codeIn: string): Promise<{ ok: true; code: st
   }
 }
 
-/* ── Asking for a place on a course, and applying for membership ────────── */
+/* ── Applying for membership ────────────────────────────────────────────── */
 
 const yes = (x: unknown) => x === true || x === 'yes';
-
-/**
- * ASK FOR A PLACE ON A COURSE, or to be told when its dates are announced.
- * It is a note to the office, not a booking: no place is kept and nothing is
- * paid. Which courses and weeks exist comes from the site's own content,
- * never from what the browser sends.
- */
-export async function sendCourseEnquiry(input: Record<string, unknown>): Promise<Saved> {
-  const raw = input && typeof input === 'object' ? input : {};
-  if (typeof raw.website === 'string' && raw.website.trim() !== '') return { ok: false, message: 'That did not go through. Please try again in a minute.' };
-  const course = coursePage(String(raw.course ?? ''));
-  if (!course) return { ok: false, message: 'That course could not be found.' };
-  const name = line(raw.name, 120);
-  const email = line(raw.email, 254).toLowerCase();
-  const phone = line(raw.phone, 40);
-  const people = Number(raw.people);
-  const note = para(raw.note, 1000);
-  if (name.length < 2 || name.length > 120) return { ok: false, message: 'Please give your name.' };
-  if (!EMAIL.test(email) || email.length > 254) return { ok: false, message: 'Please check your email address. We reply to it.' };
-  if (phone && (!PHONE.test(phone) || phone.length > 40)) return { ok: false, message: 'Please check the telephone number, or leave it empty.' };
-  if (!Number.isInteger(people) || people < 1 || people > 6) return { ok: false, message: 'Please say how many places, from 1 to 6.' };
-  if (note.length > 1000) return { ok: false, message: 'Please shorten your note: it can be up to 1,000 characters.' };
-  const pairs: Pair[] = [['Course', course.title]];
-  let subject = course.title;
-  if (course.slug === 'five-day') {
-    const week = courseWeeks().find((w) => w.start === raw.week);
-    if (!week) return { ok: false, message: 'Please choose one of the course weeks.' };
-    pairs.push(['Week', week.label]);
-    subject = `${course.title}, ${week.label}`;
-  }
-  pairs.push(['How many places', String(people)]);
-  if (yes(raw.under18)) pairs.push(['Anybody under 18', 'Yes']);
-  if (note) pairs.push(['Note', note]);
-  return saveEnquiry(adminClient(), { kind: 'course', subject, name, email, phone: phone || null, pairs });
-}
 
 /**
  * APPLY FOR MEMBERSHIP — the club's paper form, sent from the website. Every

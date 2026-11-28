@@ -32,6 +32,9 @@
  * and changes COPIED below to true.
  */
 
+import { COURSE_PLACES, DEPOSIT_KEPT_DAYS, courseRuns, courseSale, money, type CourseId } from './courses';
+export { COURSE_PLACES, type CourseId };
+
 /** false: files are read from the club's present website. true: from public/site. */
 export const COPIED = false;
 const OLD_SITE_FILES = 'https://www.glidingclub.org.uk/wp-content/uploads/';
@@ -45,8 +48,7 @@ export type Doc = { label: string; file: string; note?: string };
 export type Block =
   | { t: 'p'; text: string }
   | { t: 'h'; text: string; id?: string }
-  | { t: 'courseWeeks' }
-  | { t: 'enquire'; course: CourseId }
+  | { t: 'bookCourse'; course: CourseId }
   | { t: 'list'; items: string[] }
   | { t: 'facts'; items: [string, string][] }
   | { t: 'photo'; photo: Photo }
@@ -60,9 +62,6 @@ export type Block =
   | { t: 'film'; photo: Photo; href: string; text: string }
   | { t: 'gallery' }
   | { t: 'contact' };
-
-/** The courses the club runs. The id is part of the page's address: /courses/<id>. */
-export type CourseId = 'solo-in-summer' | 'five-day';
 
 /** Which invitation closes the page: book a flight, join, a course, or plan a visit. */
 export type Next = 'flight' | 'join' | 'course' | 'visit';
@@ -170,45 +169,45 @@ export const welcome = {
     'Glider pilots have been flying from Camphill since 1936. In that time, some remarkable flights have taken place, showing just what can be achieved in a glider.',
 };
 
-/* ── Residential courses: the weeks, for the calendar ───────────────────── */
+/* ── The courses: dates and figures ─────────────────────────────────────── */
 
 /**
- * THE RESIDENTIAL COURSE WEEKS. The club's own dates ("weeks commencing").
- * Each is `days` long from its first day: five days, Monday to Friday. They
- * are marked on the booking calendar and listed on the Learn to glide page.
- * TO CHANGE THEM, change this list, and the dates in the words of the
- * `learn-to-glide` page further down, which say the same thing.
+ * THE COURSES' DATES, PRICES, DEPOSIT AND PLACES are set in one file,
+ * src/content/courses.ts, because the site charges from them. The words
+ * below take their figures from there, so a change is made once.
  */
-export const COURSE_WEEKS: { start: string; days: number }[] = [
-  { start: '2027-07-05', days: 5 },
-  { start: '2027-07-19', days: 5 },
-  { start: '2027-08-09', days: 5 },
-];
-
-/** What the calendar says about a course. The club's own facts, from the course page. */
-/** The most people on one course, either kind (the club's figure, November 2026). */
-export const COURSE_PLACES = 6;
-
-export const courseFacts = {
-  price: '£995',
-  includes: 'Includes your flying fees, five nights’ accommodation from Sunday and all main meals.',
-  deposit: 'a £200 deposit per person, per course, reserves your place',
-  tel: '01298 871207',
-  email: 'dlgc@glidingclub.org.uk',
-  href: '/courses/five-day',
-};
-
-const iso = (d: Date) => d.toISOString().slice(0, 10);
-/** Each course week with its last day and a name: "Mon 5 to Fri 9 July 2027". */
-export function courseWeeks(): { start: string; end: string; label: string }[] {
-  return COURSE_WEEKS.map((w) => {
-    const first = new Date(`${w.start}T12:00:00Z`);
-    const last = new Date(first.getTime() + (w.days - 1) * 86_400_000);
-    const day = (d: Date, withMonth: boolean) => d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', ...(withMonth ? { month: 'long' } : {}), timeZone: 'UTC' });
-    const sameMonth = first.getUTCMonth() === last.getUTCMonth();
-    return { start: w.start, end: iso(last), label: `${day(first, !sameMonth)} to ${day(last, true)} ${last.getUTCFullYear()}` };
+const fiveDay = courseSale('five-day')!;
+const solo = courseSale('solo-in-summer')!;
+const soloRun = courseRuns('solo-in-summer')[0];
+/** "5th July, 19th July and 9th August" */
+const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
+const fiveDayStarts = (() => {
+  const each = fiveDay.starts.map((d) => {
+    const x = new Date(`${d}T12:00:00Z`);
+    return `${ordinal(x.getUTCDate())} ${x.toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' })}`;
   });
+  return each.length > 1 ? `${each.slice(0, -1).join(', ')} and ${each[each.length - 1]}` : each[0] ?? '';
+})();
+const fiveDayYear = fiveDay.starts[0]?.slice(0, 4) ?? '';
+/** "Monday 26 July to Sunday 22 August 2027" */
+const longRange = (start: string, end: string) => {
+  const f = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  return `${f(start)} to ${f(end)} ${end.slice(0, 4)}`;
+};
+const depositLine = `The deposit is not refundable if you cancel within two weeks (${DEPOSIT_KEPT_DAYS} days) of the course start date.`;
+
+/** The five-day residential course weeks, each with its last day and a name: "Mon 5 to Fri 9 July 2027". */
+export function courseWeeks(): { start: string; end: string; label: string }[] {
+  return courseRuns('five-day').map((r) => ({ start: r.start, end: r.end, label: r.label }));
 }
+
+/** Who can come on a course: the club's own criteria, from its residential course page. Shown on both course pages and before anybody pays. */
+export const courseCriteria: [string, string][] = [
+  ['Height', 'Between 1.52 m and 1.88 m (5′ and 6′1″)'],
+  ['Weight', 'Maximum 95 kg / 210 lbs / 15 stone'],
+  ['Agility', 'Able to get in and out of a bath unaided'],
+  ['General health', 'You should be physically fit and well. The nature of our airfield may limit access for the less physically able.'],
+];
 
 /* ── The questions people ask about gliding ─────────────────────────────── */
 
@@ -700,13 +699,12 @@ export const PAGES: InfoPage[] = [
 
 /**
  * SOLO IN SUMMER is a new course, set out by the club's website editor in
- * November 2026: four weeks, about £2,000, two courses in the school summer
- * holidays, six people at most on each, and half-price membership for the
- * first year afterwards. THAT IS
- * ALL THAT HAS BEEN DECIDED, so that is all the page promises. The dates, the
- * final price and what it covers are still to come: when the club has them,
- * put them in `soloInSummer` below and in the page's words. Until then the
- * page takes names, not bookings or money.
+ * November 2026: four weeks, Monday 26 July to Sunday 22 August 2027, six
+ * people at most, a £400 deposit to book, and half-price membership for the
+ * first year afterwards. The brief for the price was "about £2,000"; £2,000
+ * is the figure in src/content/courses.ts, FOR THE COMMITTEE TO CONFIRM.
+ * WHAT THE PRICE COVERS HAS NOT BEEN SET OUT, so the page does not say; put
+ * it in when the club has decided.
  *
  * IT DOES NOT PROMISE THAT ANYBODY WILL GO SOLO. Nobody can: a pilot flies
  * alone when their instructor says they are ready, and the weather has its
@@ -716,23 +714,22 @@ export const PAGES: InfoPage[] = [
 export const soloInSummer = {
   name: 'Solo in Summer',
   length: 'Four weeks',
-  price: 'About £2,000',
-  when: 'Two courses in the school summer holidays, 2027',
-  /** '' until the club has fixed them */
-  dates: '',
+  price: `${money(solo.pricePence)} per person`,
+  when: soloRun ? longRange(soloRun.start, soloRun.end) : 'Dates to be announced',
+  deposit: `${money(solo.depositPence)} deposit per person, paid online when you book`,
   after: 'Half-price club membership for your first year after you complete the course',
-  places: `${COURSE_PLACES === 6 ? 'Six' : COURSE_PLACES} people at most on each course`,
+  places: `${COURSE_PLACES === 6 ? 'Six' : COURSE_PLACES} people at most`,
 };
 
 export const COURSE_PAGES: (InfoPage & { slug: CourseId; card: string })[] = [
   {
     slug: 'solo-in-summer',
     menu: 'Solo in Summer',
-    card: 'Four weeks in the school summer holidays, with one aim: flying a glider on your own. About £2,000, and half-price membership for your first year afterwards.',
+    card: `Four weeks in the school summer holidays, with one aim: flying a glider on your own. ${money(solo.pricePence)}, and half-price membership for your first year afterwards.`,
     title: 'Solo in Summer',
     eyebrow: 'New for summer 2027',
     lead: 'Four weeks of flying in the school summer holidays, with one aim: to take you from your first launch to flying a glider on your own.',
-    description: 'Solo in Summer: a four-week gliding course at Camphill in the school summer holidays, aiming to take you to your first solo flight. About £2,000, with half-price membership for the first year afterwards.',
+    description: `Solo in Summer: a four-week gliding course at Camphill in the school summer holidays, aiming to take you to your first solo flight. ${money(solo.pricePence)}, with half-price membership for the first year afterwards. Book online.`,
     hero: P.steepClimb,
     next: 'course',
     blocks: [
@@ -740,15 +737,17 @@ export const COURSE_PAGES: (InfoPage & { slug: CourseId; card: string })[] = [
         t: 'facts',
         items: [
           ['Length', soloInSummer.length],
-          ['When', `${soloInSummer.when}. Dates to be announced`],
-          ['Price', `${soloInSummer.price}. The final price, and what it covers, will be published with the dates`],
+          ['When', soloInSummer.when],
+          ['Price', soloInSummer.price],
+          ['To book', soloInSummer.deposit],
           ['Places', soloInSummer.places],
           ['Afterwards', soloInSummer.after],
         ],
       },
       { t: 'p', text: 'Most people learn to glide a day at a time, fitted in around everything else. Solo in Summer is the other way to do it: four weeks set aside, flying as often as the weather allows, with the same instructors and the same gliders the club trains all its pilots in.' },
-      { t: 'p', text: 'We plan to run two courses in the school summer holidays of 2027. The dates are not fixed yet. Leave your name below and you will be the first to hear when they are.' },
-      { t: 'enquire', course: 'solo-in-summer' },
+      { t: 'h', text: 'Dates, and booking', id: 'course-dates' },
+      { t: 'p', text: `The ${soloRun?.start.slice(0, 4) ?? ''} course runs from ${soloInSummer.when}. Book online: a deposit of ${money(solo.depositPence)} keeps your place, and you get a confirmation and a receipt by email. ${depositLine} If the course is full you can join the waiting list, and you are offered the next place that comes free.` },
+      { t: 'bookCourse', course: 'solo-in-summer' },
       { t: 'h', text: 'How you learn' },
       { t: 'p', text: 'All training flights are done in a two-seater, dual control glider, with an instructor. The normal format is a tandem arrangement, where the instructor sits in the rear, and the student sits in the front.' },
       { t: 'p', text: 'Although the club is known as a hill-top ridge site, you will learn to exploit thermals and wave lift as well.' },
@@ -768,40 +767,32 @@ export const COURSE_PAGES: (InfoPage & { slug: CourseId; card: string })[] = [
           { href: '/junior-gliding', title: 'Junior gliding', text: 'Under 26? Discounts on membership, launches and soaring, and the Junior Credit Scheme.' },
         ],
       },
-      { t: 'h', text: 'Before you put your name down' },
+      { t: 'h', text: 'Before you book' },
       { t: 'p', text: 'Gliders are built to limits, so everybody flying needs to meet these:' },
-      {
-        t: 'facts',
-        items: [
-          ['Height', 'Between 1.52 m and 1.88 m (5′ and 6′1″)'],
-          ['Weight', 'Maximum 95 kg / 210 lbs / 15 stone'],
-          ['Agility', 'Able to get in and out of a bath unaided'],
-          ['General health', 'You should be physically fit and well. The nature of our airfield may limit access for the less physically able.'],
-        ],
-      },
-      { t: 'p', text: 'If you are under 18, a parent or guardian will need to give their consent. Not sure whether the course is right for you? Ring the office on [01298 871270](tel:01298871270) and ask.' },
+      { t: 'facts', items: courseCriteria },
+      { t: 'p', text: 'If you are under 18, a parent or guardian will need to give their consent. Not sure whether the course is right for you? Email [dlgc@glidingclub.org.uk](mailto:dlgc@glidingclub.org.uk) or ring the office on [01298 871270](tel:01298871270) and ask.' },
     ],
   },
   {
     slug: 'five-day',
     menu: 'Five-day residential course',
-    card: 'Five days at Camphill with your own instructor for the week. £995 including flying, five nights’ accommodation and all main meals. Three weeks in summer 2027.',
+    card: `Five days at Camphill with your own instructor for the week. ${money(fiveDay.pricePence)} including flying, five nights’ accommodation and all main meals. Book online.`,
     title: 'Five-day residential course',
     eyebrow: 'Five days at Camphill',
-    lead: 'Our immersive five-day residential courses cost £995, which includes your flying fees, five nights’ accommodation from Sunday and all main meals.',
-    description: 'Five-day residential gliding courses in the Peak District: £995 including flying, five nights’ accommodation and main meals. Summer 2027 dates.',
+    lead: `Our immersive five-day residential courses cost ${money(fiveDay.pricePence)}, which includes your flying fees, five nights’ accommodation from Sunday and all main meals.`,
+    description: `Five-day residential gliding courses in the Peak District: ${money(fiveDay.pricePence)} including flying, five nights’ accommodation and main meals. Summer ${fiveDayYear} dates; book online.`,
     hero: P.bigSky,
     next: 'course',
     blocks: [
       {
         t: 'facts',
         items: [
-          ['Price', '£995 per person'],
+          ['Price', `${money(fiveDay.pricePence)} per person`],
           ['Includes', 'Flying fees, five nights’ accommodation from Sunday, and all main meals'],
           ['Group', 'Three course members to their own dedicated instructor for the week'],
           ['Places', 'Six people at most on each course'],
-          ['Summer 2027', 'Weeks commencing 5th July, 19th July and 9th August'],
-          ['To reserve', '£200 deposit per person, per course'],
+          [`Summer ${fiveDayYear}`, `Weeks commencing ${fiveDayStarts}`],
+          ['To book', `${money(fiveDay.depositPence)} deposit per person, per course, paid online`],
         ],
       },
       { t: 'p', text: 'You will become a temporary member of the club for the duration of your stay and three months afterwards, which enables you to use all of our facilities accordingly.' },
@@ -815,22 +806,16 @@ export const COURSE_PAGES: (InfoPage & { slug: CourseId; card: string })[] = [
       { t: 'p', text: 'Our aim is to provide you with as much instruction and flying time as is reasonably safe and practical within our normal flying operations.' },
       { t: 'p', text: 'However, gliding is very weather dependent, and our airfield is 1,350 ft above sea level, so we cannot give any commitment on the amount of time you’ll be offered. If adverse weather conditions prevent flying, then detailed ground briefings will be given along with the use of our flight simulator to continue flight instruction.' },
       { t: 'photos', photos: [P.headOn, P.overTheValley, P.puchaczParked] },
-      { t: 'h', text: 'Summer 2027 dates, and how to book', id: 'course-dates' },
-      { t: 'courseWeeks' },
-      { t: 'p', text: 'In summer 2027 we will be running courses on the weeks commencing 5th July, 19th July and 9th August.' },
-      { t: 'p', text: 'To reserve your place please pay the £200 deposit (per person, per course). Please contact the office on [01298 871207](tel:01298871207) or email [dlgc@glidingclub.org.uk](mailto:dlgc@glidingclub.org.uk).' },
-      { t: 'h', text: 'Ask for a place', id: 'ask' },
-      { t: 'p', text: 'Or send us your details here and the office will come back to you about the week you want and the deposit.' },
-      { t: 'enquire', course: 'five-day' },
+      { t: 'h', text: `Summer ${fiveDayYear} dates, and booking`, id: 'course-dates' },
+      { t: 'p', text: `In summer ${fiveDayYear} we will be running courses on the weeks commencing ${fiveDayStarts}.` },
+      { t: 'p', text: `To reserve your place, book online and pay the ${money(fiveDay.depositPence)} deposit (per person, per course). You get a confirmation and a receipt by email. ${depositLine} If a week is full you can join its waiting list, and you are offered the next place that comes free.` },
+      { t: 'bookCourse', course: 'five-day' },
       { t: 'h', text: 'Before you book' },
       { t: 'p', text: 'Before you book on to one of our residential courses it is important that you satisfy the following criteria:' },
       {
         t: 'facts',
         items: [
-          ['Height', 'Between 1.52 m and 1.88 m (5′ and 6′1″)'],
-          ['Weight', 'Maximum 95 kg / 210 lbs / 15 stone'],
-          ['Agility', 'Able to get in and out of a bath unaided'],
-          ['General health', 'You should be physically fit and well. The nature of our airfield may limit access for the less physically able.'],
+          ...courseCriteria,
           ['Overall health', 'You will be asked to declare your fitness to fly a glider, free from certain physical or mental conditions that might specifically impact on your ability to fly in a glider and that might put your own or another’s safety at risk.'],
         ],
       },

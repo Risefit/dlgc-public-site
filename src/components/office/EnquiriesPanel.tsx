@@ -93,7 +93,7 @@ export default function EnquiriesPanel({ ready, rows }: { ready: boolean; rows: 
   return (
     <section aria-labelledby="enq-h" className="card p-5 lg:p-6">
       <h2 id="enq-h" className="text-2xl">
-        Applications and course requests{' '}
+        Membership applications{' '}
         {fresh.length > 0 && (
           <span className="align-middle">
             <Badge tone="warn">{fresh.length} new</Badge>
@@ -101,7 +101,7 @@ export default function EnquiriesPanel({ ready, rows }: { ready: boolean; rows: 
         )}
       </h2>
       <p className="mt-1 max-w-prose2 text-inkMuted">
-        Sent from the website’s membership application and course pages. Nobody has paid anything: get in touch, then mark it as dealt with. Delete an entry once you have copied it to where the club keeps its records.
+        Sent from the website’s membership application form. Nobody has paid anything: get in touch, then mark it as dealt with. Delete an entry once you have copied it to where the club keeps its records.
       </p>
       {!ready && (
         <p role="alert" className="mt-4 rounded-lg border border-warn bg-warnTint px-4 py-3 text-warn">

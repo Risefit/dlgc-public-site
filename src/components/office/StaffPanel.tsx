@@ -6,7 +6,8 @@ import { addStaff, removeStaff, type Outcome, type StaffRow } from '@/app/office
 
 /**
  * Who can sign in to the office pages: the list, a way to add a colleague,
- * and a way to remove one. Nobody can remove themselves, so there is always
+ * and a way to remove one (which takes away their "office" mark and never
+ * deletes the sign-in itself: it may also be their members' portal sign-in). Nobody can remove themselves, so there is always
  * somebody left who can get in.
  */
 export default function StaffPanel({ staff }: { staff: StaffRow[] }) {
@@ -36,7 +37,9 @@ export default function StaffPanel({ staff }: { staff: StaffRow[] }) {
       <h2 id="staff-h" className="text-2xl">
         Staff sign-ins
       </h2>
-      <p className="mt-1 text-inkMuted">Everybody listed here can see the bookings and customers’ contact details. Keep it short.</p>
+      <p className="mt-1 max-w-prose2 text-inkMuted">
+        Everybody listed here can see the bookings and customers’ contact details. Keep it short. Removing somebody only stops them opening these pages: it never deletes their sign-in, which may also be their sign-in to the members’ portal.
+      </p>
 
       <ul className="mt-4 divide-y divide-skyLine border-y border-skyLine">
         {staff.map((s) => (
@@ -88,15 +91,17 @@ export default function StaffPanel({ staff }: { staff: StaffRow[] }) {
         </div>
         <div>
           <label htmlFor="staff-password" className="block font-semibold text-navy">
-            Their first password <span className="font-normal text-inkMuted">(12 characters or more)</span>
+            A first password <span className="font-normal text-inkMuted">(12 characters or more; leave empty if they already sign in to the members’ portal)</span>
           </label>
-          <input id="staff-password" type="text" required minLength={12} autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 block min-h-[48px] w-full rounded-lg border border-slate-400 bg-white px-3 font-mono text-ink" />
+          <input id="staff-password" type="text" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 block min-h-[48px] w-full rounded-lg border border-slate-400 bg-white px-3 font-mono text-ink" />
         </div>
         <button type="submit" disabled={pending} className="pill-solid justify-center disabled:opacity-60">
           Add
         </button>
       </form>
-      <p className="mt-2 text-sm text-inkMuted">You choose the password and tell them yourself. It is not emailed and is not shown again.</p>
+      <p className="mt-2 max-w-prose2 text-sm text-inkMuted">
+        Somebody who already signs in to the members’ portal uses that same email address and password here, so no password is needed for them. For anybody else you choose a first password and tell them yourself: it is not emailed and is not shown again.
+      </p>
       <div aria-live="polite" className="mt-3">
         {said && (
           <p role={said.ok ? 'status' : 'alert'} className={`rounded-lg border px-3 py-2 ${said.ok ? 'border-good bg-goodTint text-good' : 'border-bad bg-badTint text-bad'}`}>

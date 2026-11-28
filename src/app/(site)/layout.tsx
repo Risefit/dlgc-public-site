@@ -45,7 +45,7 @@ export default function FlyLayout({ children }: { children: ReactNode }) {
       </a>
       {test && (
         <p className="bg-warnTint px-4 py-2 text-center text-sm font-medium text-warn no-print" role="status">
-          Preview: <span className="hidden sm:inline">payments are in test mode. </span>No money is taken and no real flight is booked.
+          Preview: <span className="hidden sm:inline">payments are in test mode. </span>No money is taken and nothing real is booked.
         </p>
       )}
       <header className="sticky top-0 z-40 bg-deep text-white shadow-card no-print">

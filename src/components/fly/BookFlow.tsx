@@ -16,10 +16,11 @@ import { bookVoucher, startDatedOrder } from '@/app/(site)/actions';
  * there is no address, no account and no password. The mobile number is
  * optional and says why it is asked for.
  *
- * THE CALENDAR ALSO MARKS THE RESIDENTIAL COURSE WEEKS (a small "C" on each
- * day of a course). They are shown so a visitor sees the whole of what the
- * club offers on one calendar; a course is reserved by telephone or email,
- * as the club asks, so pressing one says how, and books nothing.
+ * THE CALENDAR ALSO MARKS THE COURSES: a small "C" on each day of a five-day
+ * residential course, an "S" on each day of Solo in Summer. They are shown so
+ * a visitor sees the whole of what the club offers on one calendar. Pressing
+ * a marked day shows the course, the places left on it, and a button to its
+ * own booking page, where the deposit is paid.
  *
  * "3 places left" is the real number, handed down by the server. The server
  * decides again when the button is pressed: if the last place went while
@@ -30,10 +31,12 @@ import { bookVoucher, startDatedOrder } from '@/app/(site)/actions';
  */
 
 export type Opening = { id: number; day: string; session: string; left: number };
-/** A residential course: its first and last day, and what to call it. */
-export type CourseWeek = { start: string; end: string; label: string };
-/** What the calendar says about a course when one of its days is pressed. All of it is the club's own wording. */
-export type CourseNote = { price: string; includes: string; deposit: string; tel: string; email: string; href: string };
+/**
+ * A course on its dates, to mark on the calendar: the letter, what to call
+ * it, where it is booked, and how it stands. `left` is null when nobody is
+ * counting places yet (the site has no database).
+ */
+export type CourseWeek = { key: string; start: string; end: string; label: string; name: string; mark: string; href: string; about: string; price: string; deposit: string; left: number | null; waiting: number; canBook: boolean };
 type Limit = { id: string; label: string; hint: string };
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -57,7 +60,6 @@ export default function BookFlow({
   termsUrl,
   officeTel,
   courses = [],
-  courseNote,
   offline = false,
   today,
   startMonth,
@@ -78,9 +80,8 @@ export default function BookFlow({
   officeTel: string;
   /** true until the site has its database: the calendar shows when the club flies, and nothing can be booked online */
   offline?: boolean;
-  /** residential course weeks to mark on the calendar (buying only) */
+  /** the courses to mark on the calendar (buying only) */
   courses?: CourseWeek[];
-  courseNote?: CourseNote;
   /** today at the club, YYYY-MM-DD: the calendar starts at this month */
   today?: string;
   /** a month to open on, YYYY-MM (from a link such as "see the course weeks") */
@@ -126,7 +127,8 @@ export default function BookFlow({
     for (const o of openings) m.set(o.day, [...(m.get(o.day) ?? []), o]);
     return m;
   }, [openings]);
-  const courseOn = (d: string) => courses.find((c) => d >= c.start && d <= c.end) ?? null;
+  const coursesOn = (d: string) => courses.filter((c) => d >= c.start && d <= c.end);
+  const marksUsed = [...new Map(courses.map((c) => [c.mark, c.name])).entries()];
   const upcomingCourses = courses.filter((c) => !today || c.end >= today);
   const chosen = openings.find((o) => o.id === slot) ?? null;
   const most = Math.max(1, Math.min(product.max, chosen?.left ?? product.max));
@@ -156,7 +158,7 @@ export default function BookFlow({
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setProblem(null);
-    if (offline) return setProblem(`Online booking is not switched on yet. Please ring the office on ${officeTel} to book.`);
+    if (offline) return setProblem('Online booking is not switched on yet.');
     if (!slot) return setProblem('Please choose a date and a session first.');
     startTransition(async () => {
       let r;
@@ -238,17 +240,7 @@ export default function BookFlow({
       {offline && (
         <div className="card border-l-4 border-warn p-5" id="book-offline">
           <h2 className="text-xl">Online booking is not switched on yet</h2>
-          <p className="mt-1 max-w-prose2 text-ink">
-            The calendar shows when we fly. To book a date now, ring the office on{' '}
-            <a href={`tel:${officeTel.replace(/\s/g, '')}`} className="link whitespace-nowrap font-semibold">
-              {officeTel}
-            </a>
-            , or{' '}
-            <a href="/gift" className="link">
-              buy a voucher
-            </a>{' '}
-            and choose the date later.
-          </p>
+          <p className="mt-1 max-w-prose2 text-ink">It will be here shortly. Until then the calendar shows the days and times we fly visitors, and the courses.</p>
         </div>
       )}
       {/* ── 1. The date ─────────────────────────────────────────────────── */}
@@ -290,13 +282,20 @@ export default function BookFlow({
             const here = byDay.get(d) ?? [];
             const room = here.reduce((n, o) => n + o.left, 0);
             const n = Number(d.slice(8));
-            const course = courseOn(d);
-            const mark = course && (
-              <span aria-hidden="true" className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-sky text-[0.625rem] font-bold leading-none text-white ring-2 ring-white">
-                C
+            const on = coursesOn(d);
+            const course = on.length > 0;
+            const courseWords = on.map((c) => c.name).join(' and ');
+            // A letter for each course on the day: the first top right, a second bottom right.
+            const mark = on.map((c, k) => (
+              <span
+                key={c.key}
+                aria-hidden="true"
+                className={`absolute -right-1 grid h-4 w-4 place-items-center rounded-full text-[0.625rem] font-bold leading-none text-white ring-2 ring-white ${k === 0 ? '-top-1' : '-bottom-1'} ${c.mark === 'S' ? 'bg-navy' : 'bg-sky'}`}
+              >
+                {c.mark}
               </span>
-            );
-            const on = day === d;
+            ));
+            const picked = day === d;
             if (here.length === 0) {
               if (!course) {
                 return (
@@ -310,15 +309,15 @@ export default function BookFlow({
                 <button
                   key={d}
                   type="button"
-                  aria-pressed={on}
-                  aria-label={`${longDay(d)}: residential course week`}
+                  aria-pressed={picked}
+                  aria-label={`${longDay(d)}: ${courseWords}`}
                   onClick={() => {
                     setDay(d);
                     setSlot(null);
                     setProblem(null);
                   }}
                   className={`relative grid aspect-square min-h-[44px] place-items-center rounded-lg border-2 font-semibold transition-colors ${
-                    on ? 'border-navy bg-navy text-white' : 'border-sky/50 bg-skyTint text-navy hover:border-sky'
+                    picked ? 'border-navy bg-navy text-white' : 'border-sky/50 bg-skyTint text-navy hover:border-sky'
                   }`}
                 >
                   {n}
@@ -331,8 +330,8 @@ export default function BookFlow({
                 key={d}
                 type="button"
                 disabled={room === 0 && !course}
-                aria-pressed={on}
-                aria-label={`${longDay(d)}: ${offline ? 'flights run' : room === 0 ? 'full' : `${room} ${room === 1 ? 'place' : 'places'} left`}${course ? '; residential course week' : ''}`}
+                aria-pressed={picked}
+                aria-label={`${longDay(d)}: ${offline ? 'flights run' : room === 0 ? 'flights full' : `${room} flight ${room === 1 ? 'place' : 'places'} left`}${course ? `; ${courseWords}` : ''}`}
                 onClick={() => {
                   setDay(d);
                   setSlot(null);
@@ -340,7 +339,7 @@ export default function BookFlow({
                   if (only.length === 1 && !offline) pickSlot(only[0]);
                 }}
                 className={`relative grid aspect-square min-h-[44px] place-items-center rounded-lg border-2 font-semibold transition-colors ${
-                  on
+                  picked
                     ? 'border-navy bg-navy text-white'
                     : room === 0
                       ? 'border-transparent bg-sunken text-slate2 line-through'
@@ -355,28 +354,27 @@ export default function BookFlow({
         </div>
         <p className="mt-3 text-sm text-inkMuted">
           {offline ? 'Days in green are days we fly visitors.' : 'Days in green have flights with places. Days struck through are full.'}
-          {courses.length > 0 && (
-            <>
+          {marksUsed.map(([m, name]) => (
+            <span key={m}>
               {' '}
-              Days marked{' '}
-              <span aria-hidden="true" className="inline-grid h-4 w-4 place-items-center rounded-full bg-sky align-[-0.1em] text-[0.625rem] font-bold leading-none text-white">
-                C
+              <span aria-hidden="true" className={`inline-grid h-4 w-4 place-items-center rounded-full align-[-0.1em] text-[0.625rem] font-bold leading-none text-white ${m === 'S' ? 'bg-navy' : 'bg-sky'}`}>
+                {m}
               </span>
-              <span className="sr-only">with a C</span> are a residential course week.
-            </>
-          )}
+              <span className="sr-only">{m}</span> marks the days of {name === 'Solo in Summer' ? name : `a ${name.toLowerCase()}`}.
+            </span>
+          ))}
         </p>
         {upcomingCourses.length > 0 && (
           <div className="mt-3">
             <p className="text-sm font-semibold text-navy" id="course-jump">
-              Residential course weeks
+              Courses
             </p>
             <ul className="mt-1.5 flex flex-wrap gap-2" aria-labelledby="course-jump">
               {upcomingCourses.map((c) => (
-                <li key={c.start}>
+                <li key={c.key}>
                   <button
                     type="button"
-                    className="tap rounded-full border-2 border-sky/50 bg-skyTint px-3.5 text-sm font-semibold text-navy hover:border-sky"
+                    className="tap gap-2 rounded-full border-2 border-sky/50 bg-skyTint px-3.5 text-left text-sm font-semibold text-navy hover:border-sky"
                     onClick={() => {
                       setMonth(monthOf(c.start));
                       setDay(c.start);
@@ -384,7 +382,13 @@ export default function BookFlow({
                       setProblem(null);
                     }}
                   >
-                    {c.label}
+                    <span aria-hidden="true" className={`grid h-4 w-4 shrink-0 place-items-center rounded-full text-[0.625rem] font-bold leading-none text-white ${c.mark === 'S' ? 'bg-navy' : 'bg-sky'}`}>
+                      {c.mark}
+                    </span>
+                    <span>
+                      <span className="sr-only">{c.name}: </span>
+                      {c.label}
+                    </span>
                   </button>
                 </li>
               ))}
@@ -437,7 +441,7 @@ export default function BookFlow({
                 >
                   <span className="text-lg font-semibold">{sessions[o.session] ?? o.session}</span>
                   <span className="text-sm">
-                    {offline ? 'Ring the office to book' : o.id === current ? 'Your booking now' : o.left === 0 ? 'Full' : `${o.left} ${o.left === 1 ? 'place' : 'places'} left`}
+                    {offline ? 'Not open online yet' : o.id === current ? 'Your booking now' : o.left === 0 ? 'Full' : `${o.left} ${o.left === 1 ? 'place' : 'places'} left`}
                   </span>
                 </button>
               ))}
@@ -445,35 +449,29 @@ export default function BookFlow({
             <p className="mt-3 text-sm text-inkMuted">The time is when the session starts.</p>
             </>
             )}
-            {courseOn(day) && (
-              <div className="mt-4 rounded-card border-2 border-sky/50 bg-skyTint p-4" data-course={courseOn(day)!.start}>
-                <p className="text-sm font-semibold uppercase tracking-[0.12em] text-slate2">Residential course</p>
-                <p className="mt-1 text-lg font-semibold text-navy">{courseOn(day)!.label}</p>
-                {courseNote && (
-                  <>
-                    <p className="mt-1 text-ink">
-                      {courseNote.price} per person. {courseNote.includes}
-                    </p>
-                    <p className="mt-2 text-ink">
-                      Courses are reserved with the office, not online: {courseNote.deposit}. Ring{' '}
-                      <a href={`tel:${courseNote.tel.replace(/\s/g, '')}`} className="link whitespace-nowrap font-semibold">
-                        {courseNote.tel}
-                      </a>{' '}
-                      or email{' '}
-                      <a href={`mailto:${courseNote.email}?subject=${encodeURIComponent(`Residential course, ${courseOn(day)!.label}`)}`} className="link break-all">
-                        {courseNote.email}
-                      </a>
-                      .
-                    </p>
-                    <p className="mt-3">
-                      <a href={courseNote.href} className="tap link font-semibold">
-                        About the residential courses
-                      </a>
-                    </p>
-                  </>
+            {coursesOn(day).map((c) => (
+              <div key={c.key} className="mt-4 rounded-card border-2 border-sky/50 bg-skyTint p-4" data-course={c.start} data-course-key={c.key}>
+                <p className="text-sm font-semibold uppercase tracking-[0.12em] text-slate2">{c.name}</p>
+                <p className="mt-1 text-lg font-semibold text-navy">{c.label}</p>
+                <p className="mt-1 text-ink">
+                  {c.price} per person. A deposit of {c.deposit} books a place.
+                </p>
+                {c.left !== null && (
+                  <p className={`mt-1 font-medium ${c.canBook ? 'text-good' : 'text-warn'}`}>
+                    {c.canBook ? `${c.left} ${c.left === 1 ? 'place' : 'places'} left` : c.waiting > 0 ? `Full · ${c.waiting} on the waiting list` : c.left > 0 ? 'Waiting list' : 'Full'}
+                  </p>
                 )}
+                <p className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+                  <a href={c.href} className="pill-solid">
+                    {c.left !== null && !c.canBook ? 'Join the waiting list' : 'Book a place'}
+                    <span className="sr-only">: {c.name}, {c.label}</span>
+                  </a>
+                  <a href={c.about} className="tap link font-semibold">
+                    About {c.name === 'Solo in Summer' ? c.name : `the ${c.name.toLowerCase()}`}
+                  </a>
+                </p>
               </div>
-            )}
+            ))}
           </div>
         )}
         </div>

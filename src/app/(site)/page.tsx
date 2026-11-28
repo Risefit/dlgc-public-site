@@ -61,7 +61,7 @@ export default async function FlyPage() {
     if (admin) next = (await availability(admin)).filter((a) => a.left > 0);
   } catch {
     // The calendar is not set up yet: the page still sells, and the booking
-    // page says how to book by telephone.
+    // page says online booking is not switched on.
   }
   const nextDays = [...new Set(next.map((a) => a.day))].slice(0, 3);
 
