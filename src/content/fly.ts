@@ -97,6 +97,12 @@ export const club = {
   termsUrl: fileUrl('2024/10/Introductory-Flight-Terms-Conditions.pdf'),
   facebook: 'https://www.facebook.com/camphillglidingclub',
   instagram: 'https://www.instagram.com/dlgc_glidingclub1/',
+  /**
+   * THE MEMBERS' PORTAL — a separate website, for club members only, with its
+   * own sign-in. This site only links to its sign-in page ("Members" at the
+   * top of every page); it shares nothing else with it.
+   */
+  membersUrl: 'https://members.camphillgliding.co.uk/login',
 };
 
 /** The three numbers under the headline. Each is the club's own claim. */

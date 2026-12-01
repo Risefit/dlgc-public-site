@@ -67,9 +67,19 @@ export default function FlyLayout({ children }: { children: ReactNode }) {
             </span>
           </Link>
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-            <FlyMenu groups={SITE_MENU} />
+            <FlyMenu groups={SITE_MENU} membersUrl={club.membersUrl} />
+            {/* The members' portal is another website. Below 768px there is no room for this beside "Book": it is the first thing in the Menu instead. */}
+            <a href={club.membersUrl} className="pill-ghost hidden !min-h-[44px] !px-4 !py-2 md:inline-flex" data-members>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="8" cy="5" r="3" stroke="currentColor" strokeWidth="1.6" />
+                <path d="M2.5 14c.6-2.7 2.8-4.2 5.5-4.2s4.9 1.5 5.5 4.2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
+              Members<span className="sr-only">’ sign-in</span>
+            </a>
             <Link href="/book" className="pill-accent !min-h-[44px] !px-4 !py-2 sm:!px-5">
-              Book<span className="hidden sm:inline">&nbsp;a flight</span>
+              <span>
+                Book<span className="hidden sm:inline"> a flight</span>
+              </span>
             </Link>
           </div>
         </div>
@@ -151,6 +161,11 @@ export default function FlyLayout({ children }: { children: ReactNode }) {
                     </a>
                   </li>
                 ))}
+                <li>
+                  <a href={club.membersUrl} className="tap text-white underline decoration-white/40 underline-offset-4">
+                    Members’ sign-in
+                  </a>
+                </li>
                 <li>
                   <Link href="/office" className="tap text-white/80 underline decoration-white/30 underline-offset-4">
                     Staff sign-in

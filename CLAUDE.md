@@ -29,6 +29,14 @@ November 2026, to avoid a second Supabase project). That makes three rules:
 
 It shares nothing with Free Flight and must never read from, write to or sign in to it.
 
+**The addresses (December 2026).** This site is `www.camphillgliding.co.uk` (the bare
+`camphillgliding.co.uk` redirects to it); the members' portal is
+`members.camphillgliding.co.uk`. "Members" at the top right of every page (and first in
+the Menu on a phone, and in the footer) is a plain link to the portal's sign-in page:
+`club.membersUrl` in `src/content/fly.ts`. That link is the whole of the connection
+between the two sites; do not add a sign-in box for the portal here. Set `SITE_URL` in
+Vercel to `https://www.camphillgliding.co.uk` so emails and Stripe use that address.
+
 ## Rules that must not be broken
 
 1. **Nothing is invented.** Every fact on the site is the club's own: the price, the

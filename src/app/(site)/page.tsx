@@ -132,10 +132,11 @@ export default async function FlyPage() {
       </section>
 
       <section aria-label="In numbers" className="border-b border-skyLine bg-cloud">
-        <dl className="mx-auto grid max-w-6xl gap-x-8 gap-y-5 px-4 py-8 sm:grid-cols-3">
+        <dl className="mx-auto grid max-w-6xl gap-x-5 gap-y-5 px-4 py-8 sm:grid-cols-3 lg:gap-x-8">
           {figures.map((f) => (
-            <div key={f.value}>
-              <dt className="figure text-4xl text-navy">{f.value}</dt>
+            <div key={f.value} className="min-w-0">
+              {/* A figure never wraps, so on a narrow three-column row it is set a size smaller: at full size it pushed the page sideways on a tablet. */}
+              <dt className="figure text-4xl text-navy sm:text-3xl lg:text-4xl">{f.value}</dt>
               <dd className="mt-1 text-inkMuted">{f.note}</dd>
             </div>
           ))}

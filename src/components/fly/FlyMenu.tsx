@@ -12,6 +12,9 @@ import { useEffect, useRef, useState } from 'react';
  * chosen, when Escape is pressed, or on a press anywhere else.
  *
  * The lists come from the server (src/content/public-site.ts) as `groups`.
+ * The open menu starts with "Members' sign-in": the way to the members'
+ * portal, which is another website. (On a wider screen the same link is a
+ * button in the bar itself.)
  */
 
 type Group = { title: string; items: { href: string; text: string }[] };
@@ -21,10 +24,11 @@ const TOP = [
   { href: '/courses', text: 'Courses', sub: 'Courses' },
   { href: '/learn-to-glide', text: 'Learn to glide' },
   { href: '/membership', text: 'Membership' },
-  { href: '/visiting-pilots', text: 'Visiting pilots' },
+  // Only on the widest screens: with "Members" in the bar there is no room for it at 1280, and it is in the Menu on every screen.
+  { href: '/visiting-pilots', text: 'Visiting pilots', wide: true },
 ];
 
-export function FlyMenu({ groups }: { groups: Group[] }) {
+export function FlyMenu({ groups, membersUrl }: { groups: Group[]; /** the members' portal's sign-in page: another website */ membersUrl?: string }) {
   const [open, setOpen] = useState(false);
   // Which of the top links' own short lists is open (the group's title), if any.
   const [sub, setSub] = useState<string | null>(null);
@@ -72,7 +76,7 @@ export function FlyMenu({ groups }: { groups: Group[] }) {
           const list = 'sub' in l ? groups.find((g) => g.title === l.sub) : undefined;
           if (!list) {
             return (
-              <li key={l.href}>
+              <li key={l.href} className={'wide' in l && l.wide ? 'hidden 2xl:block' : undefined}>
                 <Link
                   href={l.href}
                   aria-current={here(l.href) ? 'page' : undefined}
@@ -143,6 +147,13 @@ export function FlyMenu({ groups }: { groups: Group[] }) {
         style={room ? { maxHeight: room } : undefined}
         className="absolute inset-x-0 top-full z-50 max-h-[calc(100vh-5rem)] overflow-y-auto overscroll-contain border-t border-white/15 bg-deep shadow-lift"
       >
+        {membersUrl && (
+          <p className="mx-auto max-w-6xl px-4 pt-5">
+            <a href={membersUrl} className="pill-ghost w-full justify-center sm:w-auto" data-members-menu>
+              Members’ sign-in
+            </a>
+          </p>
+        )}
         <nav aria-label="All pages" className="mx-auto grid max-w-6xl gap-x-8 gap-y-6 px-4 py-7 sm:grid-cols-2 lg:grid-cols-5">
           {groups.map((g) => (
             <div key={g.title}>
